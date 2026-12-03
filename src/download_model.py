@@ -1,4 +1,4 @@
-"""Tải model PhoBERT (vinai/phobert-base) từ Hugging Face về models/.
+"""Tải PhoBERT (vinai/phobert-base) và bộ tách từ VnCoreNLP về models/.
 
 Chạy từ thư mục gốc của repo:
     python src/download_model.py              # phobert-base (mặc định)
@@ -6,16 +6,40 @@ Chạy từ thư mục gốc của repo:
 """
 import argparse
 import sys
+import urllib.request
 from pathlib import Path
 
 from huggingface_hub import snapshot_download
 
 ROOT = Path(__file__).resolve().parents[1]
 
+VNCORENLP_URL = "https://raw.githubusercontent.com/vncorenlp/VnCoreNLP/master/"
+# chỉ lấy phần tách từ, bỏ POS/NER/parser cho nhẹ
+VNCORENLP_FILES = [
+    "VnCoreNLP-1.2.jar",
+    "models/wordsegmenter/vi-vocab",
+    "models/wordsegmenter/wordsegmenter.rdr",
+]
+
 
 # Windows: tránh lỗi in tiếng Việt ra terminal
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+
+
+def download_vncorenlp() -> Path:
+    # py_vncorenlp.download_model() cần wget nên không chạy được trên Windows
+    out = ROOT / "models" / "vncorenlp"
+    print(f"Đang tải VnCoreNLP vào {out.relative_to(ROOT)} ...")
+    for name in VNCORENLP_FILES:
+        dest = out / name
+        if dest.exists():
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".part")
+        urllib.request.urlretrieve(VNCORENLP_URL + name, tmp)
+        tmp.replace(dest)
+    return out
 
 
 def main() -> None:
@@ -33,14 +57,20 @@ def main() -> None:
         allow_patterns=["*.json", "*.txt", "*.bin", "*.safetensors", "bpe.codes", "vocab.txt"],
     )
 
-    # Kiểm tra nhanh: load tokenizer + model
+    vncorenlp_dir = download_vncorenlp()
+
+    # Kiểm tra nhanh: tách từ bằng VnCoreNLP rồi đưa qua PhoBERT
+    import py_vncorenlp
     from transformers import AutoModel, AutoTokenizer
     tok = AutoTokenizer.from_pretrained(out)
     model = AutoModel.from_pretrained(out)
-    ids = tok("Đồ_ăn ngon nhưng phục_vụ hơi chậm .", return_tensors="pt")
+    segmenter = py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=str(vncorenlp_dir))
+    text = " ".join(segmenter.word_segment("Đồ ăn ngon nhưng phục vụ hơi chậm."))
+    print("Tách từ:", text)
+    ids = tok(text, return_tensors="pt")
     print("Số token:", ids["input_ids"].shape[1])
     print("Kích thước vector:", model(**ids).last_hidden_state.shape)
-    print("Xong! Model nằm trong", out)
+    print("Xong! Model nằm trong", out, "và", vncorenlp_dir)
 
 
 if __name__ == "__main__":

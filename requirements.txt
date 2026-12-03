@@ -5,4 +5,5 @@ pandas>=2.0
 scikit-learn>=1.3
 transformers>=4.40
 sentencepiece
+py_vncorenlp>=0.1.4
 # torch: cài riêng theo hướng dẫn README (bản CPU hoặc GPU)

@@ -7,7 +7,7 @@ Phân tích cảm xúc theo khía cạnh (ABSA) với PhoBERT, dữ liệu VLSP 
 ```
 app/         web demo
 data/        raw/ (dữ liệu gốc), clean/ (đã xử lý), labeled/ (tự gán nhãn)
-models/      PhoBERT và checkpoint
+models/      PhoBERT, VnCoreNLP và checkpoint
 notebooks/   notebook khám phá dữ liệu
 reports/     hình, bảng kết quả
 src/         script Python
@@ -17,8 +17,9 @@ src/         script Python
 
 ## Cài đặt trên Windows
 
-Cần **Python 3.10 hoặc 3.11 (64-bit)** và **Git**. Các lệnh dưới đây chạy được
-trong cả Command Prompt và PowerShell, mở terminal tại thư mục gốc của repo.
+Cần **Python 3.10 hoặc 3.11 (64-bit)**, **Java 8 trở lên (64-bit)** và **Git**.
+Các lệnh dưới đây chạy được trong cả Command Prompt và PowerShell, mở terminal
+tại thư mục gốc của repo.
 
 > Nếu lệnh `python` không chạy, thay bằng `py` (Python Launcher có sẵn khi cài
 > Python từ python.org).
@@ -63,8 +64,9 @@ python src/download_data.py
 python src/download_model.py
 ```
 
-Dữ liệu vào `data/raw/`, model vào `models/phobert-base/`. Nếu tải lỗi giữa
-chừng, chạy lại lệnh là tải tiếp.
+Dữ liệu vào `data/raw/`, PhoBERT vào `models/phobert-base/`, bộ tách từ
+VnCoreNLP vào `models/vncorenlp/`. Nếu tải lỗi giữa chừng, chạy lại lệnh là
+tải tiếp.
 
 ## Lỗi thường gặp
 
@@ -73,6 +75,7 @@ chừng, chạy lại lệnh là tải tiếp.
 | `python` không được nhận | Dùng `py`, hoặc cài lại Python và tick "Add python.exe to PATH". |
 | PowerShell báo *running scripts is disabled* khi activate | Chạy `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` một lần, hoặc dùng Command Prompt. |
 | `No module named ...` | Chưa activate môi trường ảo, hoặc chưa cài thư viện ở bước 3. |
+| `Unable to find JAVA_HOME` | Cài Java (64-bit), đặt biến môi trường `JAVA_HOME` trỏ tới thư mục cài Java, rồi mở lại terminal. |
 | Lỗi đường dẫn quá dài khi cài thư viện | Đặt repo ở đường dẫn ngắn (vd `C:\code\`), hoặc bật Long Paths trong Windows. |
 | Cảnh báo `symlinks` của huggingface_hub | Bỏ qua được. |
 
@@ -84,4 +87,4 @@ Bộ `visolex/VLSP2018-ABSA-Restaurant` có 12 cột `Entity#Attribute`, mỗi �
 xử lý sang `data/clean/` cần **đổi 2 ↔ 3**.
 
 PhoBERT cần câu đã **tách từ** (vd `phục_vụ`, `đồ_ăn`); bước tiền xử lý sẽ
-dùng `pyvi` hoặc VnCoreNLP.
+dùng VnCoreNLP.
