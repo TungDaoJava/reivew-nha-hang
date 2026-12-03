@@ -7,3 +7,4 @@ transformers>=4.40
 sentencepiece
 py_vncorenlp>=0.1.4
 # torch: cài riêng theo hướng dẫn README (bản CPU hoặc GPU)
+ruff  # format code, hook trong .claude/ dùng

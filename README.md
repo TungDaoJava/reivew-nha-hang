@@ -68,6 +68,18 @@ Dữ liệu vào `data/raw/`, PhoBERT vào `models/phobert-base/`, bộ tách t�
 VnCoreNLP vào `models/vncorenlp/`. Nếu tải lỗi giữa chừng, chạy lại lệnh là
 tải tiếp.
 
+### 5. Làm sạch dữ liệu
+
+```bat
+python src/clean_data.py
+```
+
+Đọc `data/raw/`, ghi `data/clean/vlsp2018_{train,dev,test}.csv` gồm cột `Review`
+(văn bản đã làm sạch), `Review_segmented` (đã tách từ, dùng làm đầu vào PhoBERT)
+và 12 cột nhãn. Script tự đổi nhãn 2 ↔ 3, bỏ review trùng trong train và các
+review train trùng với dev/test. Chạy lại bao nhiêu lần cũng được vì luôn đọc từ
+`data/raw/`.
+
 ## Lỗi thường gặp
 
 | Lỗi | Cách xử lý |
@@ -84,7 +96,8 @@ tải tiếp.
 Bộ `visolex/VLSP2018-ABSA-Restaurant` có 12 cột `Entity#Attribute`, mỗi ô là
 0 = không nhắc tới, 1 = tích cực, 2 = tiêu cực, 3 = trung tính.
 Đồ án dùng 0 = không có, 1 = tích cực, 2 = trung tính, 3 = tiêu cực, nên lúc
-xử lý sang `data/clean/` cần **đổi 2 ↔ 3**.
+xử lý sang `data/clean/` cần **đổi 2 ↔ 3**; `src/clean_data.py` đã làm việc
+này (file trong `data/clean/` dùng quy ước của đồ án).
 
-PhoBERT cần câu đã **tách từ** (vd `phục_vụ`, `đồ_ăn`); bước tiền xử lý sẽ
-dùng VnCoreNLP.
+PhoBERT cần câu đã **tách từ** (vd `phục_vụ`, `đồ_ăn`); `src/clean_data.py`
+dùng VnCoreNLP để tách và lưu vào cột `Review_segmented`.
