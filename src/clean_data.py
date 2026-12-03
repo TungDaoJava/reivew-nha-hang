@@ -1,17 +1,19 @@
 """Làm sạch dữ liệu VLSP 2018 ABSA: data/raw -> data/clean.
 
-Các bước: đổi nhãn (2 <-> 3), làm sạch văn bản, bỏ trùng lặp ở train,
-tách từ bằng VnCoreNLP cho PhoBERT.
+Các bước: đổi nhãn (2 <-> 3), làm sạch văn bản (gồm đổi emoji thành chữ bằng thư viện
+emoji, vd 👍 -> "thumbs up"), bỏ trùng lặp ở train, tách từ bằng VnCoreNLP cho PhoBERT.
 
 Chạy từ thư mục gốc của repo (sau khi đã chạy download_data.py và download_model.py):
     python src/clean_data.py
 """
+
 import html
 import re
 import sys
 import unicodedata
 from pathlib import Path
 
+import emoji
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,9 +32,21 @@ HTML_TAG = re.compile(
     re.IGNORECASE,
 )
 URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
-# emoji nằm ngoài BMP (> U+FFFF); pyjnius cắt còn 16 bit nên đi qua Java sẽ thành ký tự rác
-NON_BMP = re.compile("[\U00010000-\U0010ffff]")
-EMOJI_TOKEN = re.compile(r"zzemoji(\d+)zz")
+# bộ chỉnh màu da U+1F3FB..U+1F3FF
+SKIN_TONES = re.compile("[\U0001f3fb-\U0001f3ff]")
+# ký hiệu thư viện emoji không có
+EXTRA_SYMBOLS = {
+    "\N{WHITE HEART SUIT}": "heart",
+    "\N{REVERSED THUMBS UP SIGN}": "thumbs up",
+}
+# thống nhất tên trái tim: ❤ ♥ ♡ đều thành "heart"
+HEART_NAMES = {"red heart": "heart", "heart suit": "heart"}
+# ký hiệu giữ nguyên vì mang nghĩa (độ); ký hiệu So/Sk ngoài ASCII khác được đổi/bỏ trong fix_char
+KEEP_SYMBOLS = "\N{DEGREE SIGN}"
+# khối Mathematical Alphanumeric Symbols (vd 𝐍𝐠𝐨𝐧): NFKC đưa về chữ/số ASCII thường (giữ nguyên hoa/thường)
+MATH_ALNUM_START, MATH_ALNUM_END = 0x1D400, 0x1D7FF
+# bộ chọn dạng hiển thị (VS15, VS16), sót lại khi không đi kèm emoji
+VARIATION_SELECTORS = "\N{VARIATION SELECTOR-15}\N{VARIATION SELECTOR-16}"
 
 
 # Windows: tránh lỗi in tiếng Việt ra terminal
@@ -40,18 +54,63 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 
+def emoji_to_words(text: str) -> str:
+    """Đổi emoji Unicode thành chữ tiếng Anh, vd 👍 -> " thumbs up ".
+
+    Dùng tên của thư viện emoji (cùng nguồn với emoji.demojize) nhưng bỏ dấu ":" và đổi
+    "_", "-" thành khoảng trắng, để tokenizer thấy các từ thường thay vì ":thumbs_up:"
+    (VnCoreNLP dùng "_" để nối từ ghép). Mỗi emoji được bao bằng khoảng trắng nên không
+    dính vào chữ kề bên. Bộ chỉnh màu da bị xoá trước (👍🏻 và 👍 cho cùng kết quả); ký tự
+    ghép (U+FE0F, ZWJ) được gộp vào emoji; emoticon ASCII như ":3", "<3", ":>" không bị đụng.
+    """
+
+    def to_words(_chars, data):
+        name = data["en"].strip(":").replace("_", " ").replace("-", " ")
+        if name.startswith("keycap "):  # 5️⃣ -> "5"
+            name = name[len("keycap ") :]
+        return f" {HEART_NAMES.get(name, name)} "
+
+    return emoji.replace_emoji(SKIN_TONES.sub("", text), to_words)
+
+
+def fix_char(c: str) -> str:
+    cat = unicodedata.category(c)
+    if cat == "Cc":  # ký tự điều khiển -> khoảng trắng
+        return " "
+    if cat == "Cf" or c in VARIATION_SELECTORS:  # ký tự định dạng/zero-width -> bỏ
+        return ""
+    if (
+        MATH_ALNUM_START <= ord(c) <= MATH_ALNUM_END
+    ):  # chữ đậm/nghiêng kiểu toán -> chữ/số ASCII thường
+        norm = unicodedata.normalize("NFKC", c)
+        # điểm mã chưa gán trong khối được NFKC trả lại chính nó (ngoài BMP) -> rơi xuống nhánh dưới
+        if all(ord(n) <= 0xFFFF for n in norm):
+            return norm
+    if ord(c) > 0xFFFF:  # ký tự ngoài BMP còn sót: pyjnius sẽ làm hỏng khi qua Java
+        return " "
+    if cat in ("So", "Sk") and ord(c) > 0x7F and c not in KEEP_SYMBOLS:
+        norm = unicodedata.normalize("NFKC", c)
+        if norm != c and all(n.isascii() or n in KEEP_SYMBOLS for n in norm):
+            return norm  # ℃ -> °C, № -> No, ㎡ -> m2, ＾ -> ^
+        if norm.startswith(
+            " "
+        ):  # dấu thanh gõ rời (´ ¨ ...): bỏ, không tách chữ kề bên
+            return ""
+        return " "  # ký hiệu vô nghĩa, gồm cả U+FFFD
+    return c
+
+
 def clean_text(text: str) -> str:
     text = unicodedata.normalize("NFC", str(text))
     text = html.unescape(text)
     text = HTML_TAG.sub(" ", text)
     text = URL.sub(" ", text)
-    # ký tự điều khiển (Cc) -> khoảng trắng; ký tự định dạng/zero-width (Cf) -> bỏ
-    text = "".join(
-        " " if unicodedata.category(c) == "Cc"
-        else "" if unicodedata.category(c) == "Cf"
-        else c
-        for c in text
-    )
+    # phải đổi emoji trước khi bỏ ký tự Cf, vì ZWJ (Cf) là một phần của emoji ghép
+    text = emoji_to_words(text)
+    text = "".join(f" {EXTRA_SYMBOLS[c]} " if c in EXTRA_SYMBOLS else c for c in text)
+    text = "".join(map(fix_char, text))
+    # NFKC của chữ toán học có thể để dấu tổ hợp rời (𝐚 + U+0301) -> ghép lại thành "á"
+    text = unicodedata.normalize("NFC", text)
     text = text.replace("\xa0", " ")
     return re.sub(r"\s+", " ", text).strip()
 
@@ -69,8 +128,10 @@ def load_split(split: str, aspects: list[str] | None):
     bad = ~df[aspects].isin(LABEL_MAP.keys())
     if bad.any().any():
         col = bad.any().idxmax()
-        raise SystemExit(f"[{split}] cột {col} có nhãn ngoài 0..3: "
-                         f"{sorted(df.loc[bad[col], col].unique().tolist())}")
+        raise SystemExit(
+            f"[{split}] cột {col} có nhãn ngoài 0..3: "
+            f"{sorted(df.loc[bad[col], col].unique().tolist())}"
+        )
     out = df[["Review"]].copy()
     out["Review"] = out["Review"].fillna("").map(clean_text)
     for c in aspects:
@@ -79,29 +140,37 @@ def load_split(split: str, aspects: list[str] | None):
 
 
 def label_counts(df: pd.DataFrame, aspects: list[str]) -> pd.DataFrame:
-    return df[aspects].apply(pd.Series.value_counts).reindex(range(4)).fillna(0).astype(int)
+    return (
+        df[aspects]
+        .apply(pd.Series.value_counts)
+        .reindex(range(4))
+        .fillna(0)
+        .astype(int)
+    )
 
 
 def segmenter():
-    need = [VNCORENLP_DIR / "VnCoreNLP-1.2.jar",
-            VNCORENLP_DIR / "models" / "wordsegmenter" / "vi-vocab",
-            VNCORENLP_DIR / "models" / "wordsegmenter" / "wordsegmenter.rdr"]
+    need = [
+        VNCORENLP_DIR / "VnCoreNLP-1.2.jar",
+        VNCORENLP_DIR / "models" / "wordsegmenter" / "vi-vocab",
+        VNCORENLP_DIR / "models" / "wordsegmenter" / "wordsegmenter.rdr",
+    ]
     if not all(p.exists() for p in need):
-        raise SystemExit("Chưa có VnCoreNLP trong models/vncorenlp/. "
-                         "Hãy chạy: python src/download_model.py")
+        raise SystemExit(
+            "Chưa có VnCoreNLP trong models/vncorenlp/. "
+            "Hãy chạy: python src/download_model.py"
+        )
     import py_vncorenlp  # JVM chỉ tạo được 1 lần/process; hàm này chỉ gọi 1 lần
+
     # lưu ý: constructor gọi os.chdir(save_dir) nên mọi đường dẫn khác phải là tuyệt đối
     return py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=str(VNCORENLP_DIR))
 
 
-def word_segment(seg, text: str, emojis: list[str]) -> str:
-    """Tách từ một review. Emoji ngoài BMP được thay bằng token tạm trước khi qua Java rồi trả lại."""
-    def hide(m):
-        if m.group() not in emojis:
-            emojis.append(m.group())
-        return f" zzemoji{emojis.index(m.group())}zz "
-    out = " ".join(seg.word_segment(NON_BMP.sub(hide, text)))
-    out = EMOJI_TOKEN.sub(lambda m: emojis[int(m.group(1))], out)
+def word_segment(seg, text: str) -> str:
+    """Tách từ một review. Text phải đã qua clean_text: ở đó emoji được đổi thành chữ, chữ toán
+    học được NFKC về chữ ASCII thường và ký tự ngoài BMP còn sót bị bỏ, vì pyjnius cắt ký tự ngoài
+    BMP còn 16 bit nên đi qua Java sẽ thành ký tự rác (Hangul)."""
+    out = " ".join(seg.word_segment(text))
     return re.sub(r"\s+", " ", out).strip()
 
 
@@ -133,21 +202,36 @@ def main() -> None:
     other = set(keys["dev"]) | set(keys["test"])
     leak_mask = keys["train"].isin(other) & ~dup_mask
     # nhãn có mâu thuẫn giữa train và dev/test không
-    lab = {s: {k: tuple(r) for k, r in zip(keys[s], data[s][aspects].itertuples(index=False))}
-           for s in SPLITS}
-    leak_conflict = sum(1 for k in keys["train"][leak_mask]
-                        if any(k in lab[s] and lab[s][k] != lab["train"][k] for s in ("dev", "test")))
-    print(f"   - train: {int(dup_mask.sum())} review trùng trong train (nhóm mâu thuẫn nhãn: {conflict})")
-    print(f"   - train: {int(leak_mask.sum())} review trùng với dev/test (mâu thuẫn nhãn: {leak_conflict})")
+    lab = {
+        s: {
+            k: tuple(r)
+            for k, r in zip(keys[s], data[s][aspects].itertuples(index=False))
+        }
+        for s in SPLITS
+    }
+    leak_conflict = sum(
+        1
+        for k in keys["train"][leak_mask]
+        if any(k in lab[s] and lab[s][k] != lab["train"][k] for s in ("dev", "test"))
+    )
+    print(
+        f"   - train: {int(dup_mask.sum())} review trùng trong train (nhóm mâu thuẫn nhãn: {conflict})"
+    )
+    print(
+        f"   - train: {int(leak_mask.sum())} review trùng với dev/test (mâu thuẫn nhãn: {leak_conflict})"
+    )
     data["train"] = train[~(dup_mask | leak_mask)].reset_index(drop=True)
     n_dt = len(set(keys["dev"]) & set(keys["test"]))
     print(f"   - dev và test trùng nhau {n_dt} review (giữ nguyên, không bỏ)")
 
     print("[3/4] Tách từ bằng VnCoreNLP ...")
-    seg, emojis = segmenter(), []
+    seg = segmenter()
     for split in SPLITS:
-        data[split].insert(1, "Review_segmented",
-                           [word_segment(seg, t, emojis) for t in data[split]["Review"]])
+        data[split].insert(
+            1,
+            "Review_segmented",
+            [word_segment(seg, t) for t in data[split]["Review"]],
+        )
         print(f"   - {split}: xong {len(data[split])} review")
 
     print("[4/4] Lưu vào data/clean/ ...")
