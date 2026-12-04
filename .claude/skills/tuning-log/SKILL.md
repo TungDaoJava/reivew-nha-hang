@@ -1,6 +1,6 @@
 ---
 name: tuning-log
-description: Ghi luồng suy nghĩ khi train và test vào notebooks/TUNING.md bằng tiếng Việt. Dùng trước và sau mỗi lần train model, đánh giá model hoặc kiểm tra dữ liệu.
+description: Ghi luồng suy nghĩ khi train và test vào reports/TUNING.md bằng tiếng Việt. Dùng trước và sau mỗi lần train model, đánh giá model hoặc kiểm tra dữ liệu.
 argument-hint: "[lần chạy cần ghi]"
 ---
 
@@ -8,11 +8,11 @@ Lần chạy cần ghi: $ARGUMENTS
 
 Nếu dòng trên trống, lấy lần chạy từ cuộc trò chuyện.
 
-`notebooks/TUNING.md` là nhật ký của người train model, để sau này cả nhóm đọc lại và tự trình bày được với giảng viên: đã làm gì, ra sao, vì sao đổi hướng. Người nghe sẽ hỏi "tại sao", nên phần lý do quan trọng hơn phần số liệu.
+`reports/TUNING.md` là nhật ký của người train model, để sau này cả nhóm đọc lại và tự trình bày được với giảng viên: đã làm gì, ra sao, vì sao đổi hướng. Người nghe sẽ hỏi "tại sao", nên phần lý do quan trọng hơn phần số liệu.
 
 ## Trước khi chạy
 
-Đọc các mục gần nhất trong `notebooks/TUNING.md` (chưa có file thì tạo), rồi thêm mục mới với ba phần đầu của mẫu: vì sao chạy, cách chạy, dự đoán. Không sửa lại dự đoán sau khi đã thấy kết quả. Đoán sai cũng có ích, vì nó cho thấy đã hiểu nhầm điều gì.
+Đọc các mục gần nhất trong `reports/TUNING.md` (chưa có file thì tạo), rồi thêm mục mới với hai phần đầu của mẫu: vì sao chạy và cách chạy. Không cần dự đoán kết quả. Với lần train, giải thích dễ hiểu vì sao chọn cách train này.
 
 ## Sau khi chạy
 
@@ -30,7 +30,7 @@ Không dùng từ "mình" hay ngôi thứ nhất nào khác. Viết thành câu 
 
 > F1 của "giá" chỉ 0,52 trong khi ba khía cạnh kia trên 0,70. Xem lại dữ liệu thì thấy rất ít review nhắc đến giá, nên model đoán "không đề cập" gần như mọi lúc. Vì vậy lần sau sẽ tăng trọng số loss cho các nhãn hiếm. Chưa tăng số epoch, vì loss trên dev đã tăng lại từ epoch 4, học thêm chỉ làm model thuộc lòng tập train.
 
-Các số trong ví dụ là minh hoạ, không chép vào `notebooks/TUNING.md`.
+Các số trong ví dụ là minh hoạ, không chép vào `reports/TUNING.md`.
 
 ## Mẫu
 
@@ -52,16 +52,13 @@ Mỗi lần chạy là một mục, mới nhất ở cuối:
 Câu hỏi muốn trả lời, và dấu hiệu từ lần trước dẫn đến nó.
 
 ### Chạy như thế nào
-Dữ liệu (file, số review), model, tham số, seed, GPU, commit. Nêu rõ điểm khác so với lần trước.
-
-### Dự đoán
-Kết quả mong đợi và lý do.
+Dữ liệu (file, số review), model, tham số, seed, GPU, commit. Nêu rõ điểm khác so với lần trước và vì sao chọn cách này.
 
 ### Kết quả
 Bảng số liệu theo từng khía cạnh, thời gian chạy, nơi lưu checkpoint hoặc log.
 
 ### Hiểu kết quả này ra sao
-So với dự đoán, điều gì đúng, điều gì sai, và vì sao.
+Điều gì tốt, điều gì chưa tốt, và vì sao. Nói rõ có cần tuning tiếp không.
 
 ### Điều chỉnh tiếp theo và lý do
 Đổi gì, vì sao theo hướng đó, và kết quả nào sẽ cho thấy hướng đó sai.

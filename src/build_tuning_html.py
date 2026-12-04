@@ -1,4 +1,4 @@
-"""Sinh notebooks/TUNING.html từ notebooks/TUNING.md để mở trực tiếp bằng trình duyệt.
+"""Sinh reports/TUNING.html từ reports/TUNING.md để mở trực tiếp bằng trình duyệt.
 
 Đọc nhật ký TUNING.md (chỉ đọc, không sửa), đổi sang HTML bằng thư viện markdown (có bảng),
 bọc vào một file độc lập: UTF-8, CSS nằm trong file, bảng rộng cuộn ngang được trên màn hình
@@ -19,8 +19,8 @@ from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 
 ROOT = Path(__file__).resolve().parents[1]
-MD_PATH = ROOT / "notebooks" / "TUNING.md"
-HTML_PATH = ROOT / "notebooks" / "TUNING.html"
+MD_PATH = ROOT / "reports" / "TUNING.md"
+HTML_PATH = ROOT / "reports" / "TUNING.html"
 
 TITLE_LINE = re.compile(r"^# +(.+?) *$", re.MULTILINE)
 FENCE = re.compile(r"^( *)(`{3,}|~{3,})")
@@ -29,7 +29,7 @@ TABLE_SEP = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 URL_SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
 SAFE_SCHEMES = {"http", "https", "mailto"}
 
-# CSS theo kiểu notebooks/huong_dan_gan_nhan.html; .table-wrap cho bảng rộng cuộn ngang
+# CSS theo kiểu reports/huong_dan_gan_nhan.html; .table-wrap cho bảng rộng cuộn ngang
 CSS = """\
 body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #222; max-width: 860px; margin: 0 auto; padding: 24px 16px; }
 h1 { font-size: 20pt; }
