@@ -102,7 +102,7 @@ vì là review Google. Script dừng nếu `google_to_label.csv` đã có ô nh�
 python src/build_tuning_html.py
 ```
 
-Đọc `notebooks/TUNING.md`, ghi `notebooks/TUNING.html` (một file độc lập, mở thẳng bằng trình duyệt).
+Đọc `reports/TUNING.md`, ghi `reports/TUNING.html` (một file độc lập, mở thẳng bằng trình duyệt).
 
 ## Lỗi thường gặp
 

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhật ký train và test</title>
+<style>
+body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #222; max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 20pt; }
+h2 { font-size: 14pt; margin-top: 2em; }
+h3 { font-size: 12pt; margin-top: 1.5em; }
+.table-wrap { overflow-x: auto; margin: 1em 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #bbb; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background-color: #eef3ee; }
+code { background-color: #f3f3f3; padding: 0 3px; }
+pre { overflow-x: auto; background-color: #f3f3f3; padding: 8px; }
+pre code { padding: 0; }
+</style>
+</head>
+<body>
+
+<h1>Nhật ký train và test</h1>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Lần</th>
+<th>Ngày</th>
+<th>Thay đổi chính</th>
+<th>Kết quả chính</th>
+<th>Kết luận</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-12-05</td>
+<td>Thêm id quán, lọc review Google</td>
+<td>Còn 1.492 review của 30 quán</td>
+<td>Sẵn sàng gán thử 298 review</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-12-05</td>
+<td>Train PhoBERT chỉ dùng VLSP</td>
+<td>Macro-F1 dev 0,745</td>
+<td>Dùng làm mốc so sánh, chưa tuning</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn</h2>
+<h3>Tại sao cần chạy lần này</h3>
+<p>Model cần học cả cách người ta viết review trên Google Maps, không chỉ dữ liệu VLSP 2018. Hiện có review của 30 nhà hàng, mỗi quán một file, nhưng trong file không có cột nào cho biết review thuộc quán nào. Thiếu id quán thì sau này không chia được tập train/val/test theo nhà hàng. Khi đó review của cùng một quán có thể nằm ở cả tập train lẫn tập test, và điểm test sẽ cao hơn thực tế.</p>
+<h3>Chạy như thế nào</h3>
+<p>Chuẩn bị script <code>src/clean_google.py</code> xử lý cả 30 file:</p>
+<ul>
+<li>Id quán lấy từ ngày giờ trong tên file, nên thêm quán mới không làm đổi id cũ.</li>
+<li>Id review tạo từ id của Google bằng hàm băm (biến một chuỗi thành mã ngắn cố định), nên chạy lại vẫn ra id cũ.</li>
+<li>Bỏ tên người viết, review gần như không có dấu tiếng Việt và review trùng. Script chưa làm sạch chữ và chưa xử lý emoji.</li>
+<li>Chọn ngẫu nhiên 20% review để gán thử, seed 42.</li>
+</ul>
+<h3>Dự đoán</h3>
+<p>Dữ liệu có 1.505 review. Qua khảo sát, nhận thấy 2 review viết không dấu và khoảng 11 review trùng, nên chờ còn khoảng 1.492 review, đủ 30 quán.</p>
+<h3>Kết quả</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Bước</th>
+<th>Số review còn lại</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Đọc 30 file</td>
+<td>1.505</td>
+</tr>
+<tr>
+<td>Bỏ review gần như không có dấu</td>
+<td>1.503</td>
+</tr>
+<tr>
+<td>Bỏ review trùng</td>
+<td>1.492</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Đủ 30 quán, mỗi quán còn 46 đến 50 review. Phần gán thử có 298 review.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Số sao</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Số review</td>
+<td>214</td>
+<td>55</td>
+<td>113</td>
+<td>260</td>
+<td>850</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>File để gán nhãn là <code>data/raw/google_to_label.csv</code>, có cột <code>restaurant_id</code>. File này không đưa lên GitHub.</p>
+<h3>Hiểu kết quả này ra sao</h3>
+<p>Điều đáng chú ý là dữ liệu lệch về phía khen: 1.110 trên 1.492 review (74%) có 4 hoặc 5 sao. Do đó, số lượng mã tiêu cực và trung tính cũng sẽ ít, nhưng số sao là điểm chung cho cả quán, không phải cho từng khía cạnh. Phải gán nhãn xong và đếm từng nhãn mới biết chắc.</p>
+<h3>Điều chỉnh tiếp theo và lý do</h3>
+<p>Bước tiếp theo là hai người cùng gán 298 review, làm riêng, rồi tính Cohen's kappa (độ đồng thuận giữa hai người, đã trừ phần trùng do may rủi).</p>
+<h2>Lần 2 · 2026-12-05 · Train PhoBERT chỉ dùng VLSP</h2>
+<h3>Tại sao cần chạy lần này</h3>
+<p>Review Google chưa gán nhãn xong, còn dữ liệu VLSP 2018 đã có nhãn. Train trước với VLSP để có một model làm mốc so sánh. Sau này thêm review Google vào, so với mốc này sẽ biết dữ liệu Google giúp được bao nhiêu.</p>
+<h3>Chạy như thế nào</h3>
+<p>Dữ liệu train có 2.921 review. Sau mỗi epoch (một lượt đọc hết dữ liệu train), model được chấm trên tập dev gồm 1.290 review không dùng để học. Tập test không được dùng ở lần này.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Tham số</th>
+<th>Giá trị</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td><code>vinai/phobert-base-v2</code></td>
+</tr>
+<tr>
+<td>Số review mỗi bước học (batch)</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Tốc độ học (lr)</td>
+<td>2e-5</td>
+</tr>
+<tr>
+<td>Số epoch tối đa</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Dừng sớm</td>
+<td>Sau 2 epoch không tăng điểm</td>
+</tr>
+<tr>
+<td>Độ dài tối đa</td>
+<td>256 token</td>
+</tr>
+<tr>
+<td>Seed (số cố định để kết quả ít thay đổi)</td>
+<td>42</td>
+</tr>
+<tr>
+<td>GPU</td>
+<td>T4 trên Google Colab</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Code nằm ở <code>notebooks/train_phobert.ipynb</code>. Lý do chọn cách train này:</p>
+<ul>
+<li><strong>Dùng PhoBERT:</strong> model này đã đọc rất nhiều văn bản tiếng Việt, nên chỉ cần dạy thêm cách chấm review, không phải học tiếng Việt từ đầu.</li>
+<li><strong>Một model trả lời cả 4 khía cạnh:</strong> chỉ cần đọc review một lần, gọn hơn train 4 model riêng.</li>
+<li><strong>Học chậm và dừng sớm:</strong> học nhanh quá dễ làm hỏng kiến thức PhoBERT đã có. Học lâu quá thì model thuộc lòng tập train và đoán kém với review mới.</li>
+<li><strong>Tăng trọng số cho nhãn hiếm:</strong> 2.492 trên 2.921 review khen món ăn, chỉ 83 review chê. Nếu các nhãn có trọng số như nhau, model dễ đoán "khen" cho xong. Trọng số chỉ tăng ở mức vừa phải (căn bậc hai), vì nhãn VLSP có chỗ gán sai, tăng mạnh thì model học theo cả chỗ sai.</li>
+<li><strong>Chọn model theo macro-F1:</strong> macro-F1 là điểm trung bình của các nhãn, nhãn hiếm cũng được tính ngang nhãn phổ biến. Nếu chỉ đếm tỷ lệ đoán đúng, model luôn đoán "khen" vẫn được điểm cao.</li>
+</ul>
+<h3>Kết quả</h3>
+<p>Model đạt macro-F1 0,745 trên 1.290 review dev. Nếu luôn đoán nhãn phổ biến nhất thì chỉ được 0,207. Train mất khoảng 5 phút.</p>
+<p>Bảng dưới là điểm F1 (từ 0 đến 1, càng cao càng tốt) của từng nhãn. Số trong ngoặc là số review dev có nhãn đó.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Khía cạnh</th>
+<th>Macro-F1</th>
+<th>Không đề cập</th>
+<th>Tích cực</th>
+<th>Trung tính</th>
+<th>Tiêu cực</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Không gian</td>
+<td>0,763</td>
+<td>0,976 (1.085)</td>
+<td>0,844 (149)</td>
+<td>0,414 (23)</td>
+<td>0,820 (33)</td>
+</tr>
+<tr>
+<td>Giá</td>
+<td>0,833</td>
+<td>0,976 (522)</td>
+<td>0,881 (404)</td>
+<td>0,797 (314)</td>
+<td>0,678 (50)</td>
+</tr>
+<tr>
+<td>Chất lượng món</td>
+<td>0,596</td>
+<td>0,390 (59)</td>
+<td>0,941 (1.083)</td>
+<td>0,480 (104)</td>
+<td>0,571 (44)</td>
+</tr>
+<tr>
+<td>Phục vụ</td>
+<td>0,787</td>
+<td>0,985 (1.062)</td>
+<td>0,932 (184)</td>
+<td>0,452 (15)</td>
+<td>0,780 (29)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Bản tốt nhất là epoch 8, epoch cuối cùng. Model và log nằm trong <code>models/phobert-vlsp/</code>, không đưa lên GitHub.</p>
+<p>Lần train đầu tiên chạy đủ 8 epoch (macro-F1 0,745) nhưng bị ngắt khi đang lưu model, nên phải train lại với cùng cấu hình. Các số ở trên là của lần train lại.</p>
+<h3>Hiểu kết quả này ra sao</h3>
+<p>Model đoán tốt về giá, phục vụ và không gian. Yếu nhất là chất lượng món, ở hai chỗ:</p>
+<ul>
+<li><strong>"Không đề cập" bị đoán thành khen:</strong> 41 trên 59 review. Xem thử 10 review thì có vài review thật ra có khen món (ví dụ "trà thơm mát"), tức là nhãn VLSP gán sai. Chưa đếm được bao nhiêu phần trăm lỗi do nhãn.</li>
+<li><strong>"Trung tính" bị đoán thành khen:</strong> 49 trên 104 review. Nhiều review vừa khen vừa chê, và model nghiêng về phần khen.</li>
+</ul>
+<p>Điểm của các nhãn rất hiếm chưa đáng tin. Ví dụ "phục vụ, trung tính" chỉ có 15 review dev, đoán đúng thêm một hai câu là điểm đổi nhiều.</p>
+<h3>Điều chỉnh tiếp theo và lý do</h3>
+<p>Chưa cần tuning. Model này đã đủ làm mốc so sánh, và điểm yếu lớn nhất có một phần do nhãn, chỉnh tham số không sửa được. Bước tiếp theo là gán nhãn xong review Google rồi train thêm với dữ liệu đó.</p>
+<p>Hai hướng khác đã cân nhắc:</p>
+<ul>
+<li><strong>Train nhiều epoch hơn:</strong> epoch tốt nhất là epoch cuối, nên có thể còn tăng. Tuy vậy từ epoch 6 đến 8 điểm chỉ tăng từ 0,736 lên 0,745. Nên thử cùng lúc với dữ liệu Google.</li>
+<li><strong>Tăng mạnh trọng số nhãn hiếm:</strong> dễ làm model học theo cả nhãn sai.</li>
+</ul>
+<p>Nếu thêm dữ liệu Google mà chất lượng món vẫn dưới 0,65, cần xem lại nhãn và trọng số trước khi đổi tham số khác.</p>
+
+</body>
+</html>
