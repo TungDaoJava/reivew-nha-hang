@@ -7,5 +7,6 @@ transformers>=4.40
 sentencepiece
 py_vncorenlp>=0.1.4
 emoji==2.16.*
+markdown>=3.5
 # torch: cài riêng theo hướng dẫn README (bản CPU hoặc GPU)
 ruff  # format code, hook trong .claude/ dùng

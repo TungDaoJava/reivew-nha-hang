@@ -1,6 +1,6 @@
 ---
 name: tuning-log
-description: Ghi luồng suy nghĩ khi train và test vào TUNING.md bằng tiếng Việt. Dùng trước và sau mỗi lần train model, đánh giá model hoặc kiểm tra dữ liệu.
+description: Ghi luồng suy nghĩ khi train và test vào notebooks/TUNING.md bằng tiếng Việt. Dùng trước và sau mỗi lần train model, đánh giá model hoặc kiểm tra dữ liệu.
 argument-hint: "[lần chạy cần ghi]"
 ---
 
@@ -8,11 +8,11 @@ Lần chạy cần ghi: $ARGUMENTS
 
 Nếu dòng trên trống, lấy lần chạy từ cuộc trò chuyện.
 
-`TUNING.md` là nhật ký của người train model, để sau này cả nhóm đọc lại và tự trình bày được với giảng viên: đã làm gì, ra sao, vì sao đổi hướng. Người nghe sẽ hỏi "tại sao", nên phần lý do quan trọng hơn phần số liệu.
+`notebooks/TUNING.md` là nhật ký của người train model, để sau này cả nhóm đọc lại và tự trình bày được với giảng viên: đã làm gì, ra sao, vì sao đổi hướng. Người nghe sẽ hỏi "tại sao", nên phần lý do quan trọng hơn phần số liệu.
 
 ## Trước khi chạy
 
-Đọc các mục gần nhất trong `TUNING.md` (chưa có file thì tạo), rồi thêm mục mới với ba phần đầu của mẫu: vì sao chạy, cách chạy, dự đoán. Không sửa lại dự đoán sau khi đã thấy kết quả. Đoán sai cũng có ích, vì nó cho thấy mình đã hiểu nhầm điều gì.
+Đọc các mục gần nhất trong `notebooks/TUNING.md` (chưa có file thì tạo), rồi thêm mục mới với ba phần đầu của mẫu: vì sao chạy, cách chạy, dự đoán. Không sửa lại dự đoán sau khi đã thấy kết quả. Đoán sai cũng có ích, vì nó cho thấy đã hiểu nhầm điều gì.
 
 ## Sau khi chạy
 
@@ -26,11 +26,11 @@ Nếu dòng trên trống, lấy lần chạy từ cuộc trò chuyện.
 
 ## Giọng văn
 
-Viết ngôi "mình", như đang kể lại cho bạn cùng nhóm, thành câu đầy đủ. Thuật ngữ xuất hiện lần đầu thì giải thích ngắn ngay tại chỗ. Ví dụ:
+Không dùng từ "mình" hay ngôi thứ nhất nào khác. Viết thành câu đầy đủ, dễ hiểu với bạn cùng nhóm. Thuật ngữ xuất hiện lần đầu thì giải thích ngắn ngay tại chỗ. Ví dụ:
 
-> F1 của "giá" chỉ 0,52 trong khi ba khía cạnh kia trên 0,70. Mình xem lại dữ liệu thì thấy rất ít review nhắc đến giá, nên model đoán "không đề cập" gần như mọi lúc. Vì vậy lần sau mình tăng trọng số loss cho các nhãn hiếm. Mình chưa tăng số epoch, vì loss trên dev đã tăng lại từ epoch 4, học thêm chỉ làm model thuộc lòng tập train.
+> F1 của "giá" chỉ 0,52 trong khi ba khía cạnh kia trên 0,70. Xem lại dữ liệu thì thấy rất ít review nhắc đến giá, nên model đoán "không đề cập" gần như mọi lúc. Vì vậy lần sau sẽ tăng trọng số loss cho các nhãn hiếm. Chưa tăng số epoch, vì loss trên dev đã tăng lại từ epoch 4, học thêm chỉ làm model thuộc lòng tập train.
 
-Các số trong ví dụ là minh hoạ, không chép vào `TUNING.md`.
+Các số trong ví dụ là minh hoạ, không chép vào `notebooks/TUNING.md`.
 
 ## Mẫu
 
@@ -48,19 +48,19 @@ Mỗi lần chạy là một mục, mới nhất ở cuối:
 ```markdown
 ## Lần N · YYYY-MM-DD · Tên ngắn
 
-### Vì sao mình chạy lần này
+### Tại sao cần chạy lần này
 Câu hỏi muốn trả lời, và dấu hiệu từ lần trước dẫn đến nó.
 
-### Mình chạy như thế nào
+### Chạy như thế nào
 Dữ liệu (file, số review), model, tham số, seed, GPU, commit. Nêu rõ điểm khác so với lần trước.
 
-### Mình dự đoán
+### Dự đoán
 Kết quả mong đợi và lý do.
 
 ### Kết quả
 Bảng số liệu theo từng khía cạnh, thời gian chạy, nơi lưu checkpoint hoặc log.
 
-### Mình hiểu kết quả này ra sao
+### Hiểu kết quả này ra sao
 So với dự đoán, điều gì đúng, điều gì sai, và vì sao.
 
 ### Điều chỉnh tiếp theo và lý do

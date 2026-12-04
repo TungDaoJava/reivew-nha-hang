@@ -13,7 +13,10 @@ reports/     hình, bảng kết quả
 src/         script Python
 ```
 
-`data/raw/` và `models/` không đưa lên git, mỗi máy tự tải bằng script ở bước 4.
+`data/raw/` và `models/` không đưa lên git. `models/` và dữ liệu VLSP trong `data/raw/` mỗi
+máy tự tải bằng script ở bước 4. Riêng `data/raw/google_review/` (review Google Maps, repo
+public nên không đưa lên) không có script tải: phải chép riêng từ người giữ dữ liệu vào thư
+mục này trước khi chạy bước 6.
 
 ## Cài đặt trên Windows
 
@@ -79,6 +82,27 @@ python src/clean_data.py
 và 12 cột nhãn. Script tự đổi nhãn 2 ↔ 3, bỏ review trùng trong train và các
 review train trùng với dev/test. Chạy lại bao nhiêu lần cũng được vì luôn đọc từ
 `data/raw/`.
+
+### 6. Làm sạch review Google Maps
+
+```bat
+python src/clean_google.py
+```
+
+Đọc `data/raw/google_review/*.csv` (mỗi file là một nhà hàng, `restaurant_id` lấy từ
+tên file), bỏ tên người viết, bỏ review rỗng (xét bằng `clean_text` của `clean_data.py`),
+review gần như không có dấu tiếng Việt và review trùng. Ghi
+`data/raw/google_to_label.csv` (bảng gán nhãn có `restaurant_id`, không có số sao, bốn cột
+nhãn để trống, 20% dòng đầu có `gan_thu=1`). File này không đưa lên git
+vì là review Google. Script dừng nếu `google_to_label.csv` đã có ô nhãn được điền.
+
+### 7. Xuất nhật ký tuning ra HTML
+
+```bat
+python src/build_tuning_html.py
+```
+
+Đọc `notebooks/TUNING.md`, ghi `notebooks/TUNING.html` (một file độc lập, mở thẳng bằng trình duyệt).
 
 ## Lỗi thường gặp
 

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhật ký train và test</title>
+<style>
+body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #222; max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 20pt; }
+h2 { font-size: 14pt; margin-top: 2em; }
+h3 { font-size: 12pt; margin-top: 1.5em; }
+.table-wrap { overflow-x: auto; margin: 1em 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #bbb; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background-color: #eef3ee; }
+code { background-color: #f3f3f3; padding: 0 3px; }
+pre { overflow-x: auto; background-color: #f3f3f3; padding: 8px; }
+pre code { padding: 0; }
+</style>
+</head>
+<body>
+
+<h1>Nhật ký train và test</h1>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Lần</th>
+<th>Ngày</th>
+<th>Thay đổi chính</th>
+<th>Kết quả chính</th>
+<th>Kết luận</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-12-05</td>
+<td>Thêm id quán, lọc review Google</td>
+<td>Còn 1.492 review của 30 quán</td>
+<td>Sẵn sàng gán thử 298 review</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2>Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn</h2>
+<h3>Tại sao cần chạy lần này</h3>
+<p>Model cần học cả cách người ta viết review trên Google Maps, không chỉ dữ liệu VLSP 2018. Hiện có review của 30 nhà hàng, mỗi quán một file, nhưng trong file không có cột nào cho biết review thuộc quán nào. Thiếu id quán thì sau này không chia được tập train/val/test theo nhà hàng. Khi đó review của cùng một quán có thể nằm ở cả tập train lẫn tập test, và điểm test sẽ cao hơn thực tế.</p>
+<h3>Chạy như thế nào</h3>
+<p>Chuẩn bị script <code>src/clean_google.py</code> xử lý cả 30 file:</p>
+<ul>
+<li>Id quán lấy từ ngày giờ trong tên file, nên thêm quán mới không làm đổi id cũ.</li>
+<li>Id review tạo từ id của Google bằng hàm băm (biến một chuỗi thành mã ngắn cố định), nên chạy lại vẫn ra id cũ.</li>
+<li>Bỏ tên người viết, review gần như không có dấu tiếng Việt và review trùng. Script chưa làm sạch chữ và chưa xử lý emoji.</li>
+<li>Chọn ngẫu nhiên 20% review để gán thử, seed 42.</li>
+</ul>
+<h3>Dự đoán</h3>
+<p>Dữ liệu có 1.505 review. Qua khảo sát, nhận thấy 2 review viết không dấu và khoảng 11 review trùng, nên chờ còn khoảng 1.492 review, đủ 30 quán.</p>
+<h3>Kết quả</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Bước</th>
+<th>Số review còn lại</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Đọc 30 file</td>
+<td>1.505</td>
+</tr>
+<tr>
+<td>Bỏ review gần như không có dấu</td>
+<td>1.503</td>
+</tr>
+<tr>
+<td>Bỏ review trùng</td>
+<td>1.492</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Đủ 30 quán, mỗi quán còn 46 đến 50 review. Phần gán thử có 298 review.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Số sao</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Số review</td>
+<td>214</td>
+<td>55</td>
+<td>113</td>
+<td>260</td>
+<td>850</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>File để gán nhãn là <code>data/raw/google_to_label.csv</code>, có cột <code>restaurant_id</code>. File này không đưa lên GitHub.</p>
+<h3>Hiểu kết quả này ra sao</h3>
+<p>Điều đáng chú ý là dữ liệu lệch về phía khen: 1.110 trên 1.492 review (74%) có 4 hoặc 5 sao. Do đó, số lượng mã tiêu cực và trung tính cũng sẽ ít, nhưng số sao là điểm chung cho cả quán, không phải cho từng khía cạnh. Phải gán nhãn xong và đếm từng nhãn mới biết chắc.</p>
+<h3>Điều chỉnh tiếp theo và lý do</h3>
+<p>Bước tiếp theo là hai người cùng gán 298 review, làm riêng, rồi tính Cohen's kappa (độ đồng thuận giữa hai người, đã trừ phần trùng do may rủi).</p>
+
+</body>
+</html>
