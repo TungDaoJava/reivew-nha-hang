@@ -4,6 +4,7 @@
 | --- | ---------- | ------------------------------- | ---------------------------- | --------------------------- |
 | 1   | 2026-12-05 | Thêm id quán, lọc review Google | Còn 1.492 review của 30 quán | Sẵn sàng gán thử 298 review |
 | 2   | 2026-12-05 | Train PhoBERT chỉ dùng VLSP     | Macro-F1 dev 0,745           | Dùng làm mốc so sánh, chưa tuning |
+| 3   | 2026-12-05 | Tăng số epoch tối đa lên 12     | Macro-F1 dev 0,747           | Gần như bằng Lần 2, không cần học lâu hơn |
 
 ## Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn
 
@@ -113,3 +114,35 @@ Hai hướng khác đã cân nhắc:
 - **Tăng mạnh trọng số nhãn hiếm:** dễ làm model học theo cả nhãn sai.
 
 Nếu thêm dữ liệu Google mà chất lượng món vẫn dưới 0,65, cần xem lại nhãn và trọng số trước khi đổi tham số khác.
+
+## Lần 3 · 2026-12-05 · Train VLSP với tối đa 12 epoch
+
+### Tại sao cần chạy lần này
+
+Ở Lần 2, epoch tốt nhất là epoch 8, cũng là epoch cuối cùng. Có thể model chưa học xong thì đã hết lượt. Lần này kiểm tra xem cho học lâu hơn thì điểm có tăng không.
+
+### Chạy như thế nào
+
+Chỉ đổi số epoch tối đa từ 8 lên 12. Dữ liệu, model, lr 2e-5, batch 16, seed 42 và GPU T4 giữ nguyên như Lần 2. Chỉ đổi một thứ thì khi điểm thay đổi sẽ biết là do đâu.
+
+Tốc độ học giảm dần về 0 ở epoch cuối, nên khi có 12 epoch thì tốc độ học cũng giảm chậm hơn. Đây là một phần của thay đổi này.
+
+### Kết quả
+
+| Khía cạnh      | Lần 2 (8 epoch) | Lần 3 (tối đa 12 epoch) |
+| -------------- | --------------- | ----------------------- |
+| Không gian     | 0,763           | 0,722                   |
+| Giá            | 0,833           | 0,849                   |
+| Chất lượng món | 0,596           | 0,622                   |
+| Phục vụ        | 0,787           | 0,794                   |
+| **Trung bình** | **0,745**       | **0,747**               |
+
+Epoch tốt nhất là epoch 6. Epoch 7 và 8 không tăng điểm nên model tự dừng ở epoch 8, sau khoảng 5 phút. Model nằm trong `models/phobert-vlsp-e12/`.
+
+### Hiểu kết quả này ra sao
+
+Cho học lâu hơn không giúp gì đáng kể: điểm trung bình chỉ hơn 0,002. Điểm của không gian giảm, ba khía cạnh còn lại tăng nhẹ. Mỗi lần chỉ có một seed, và nhãn hiếm của không gian chỉ có 23 đến 33 review dev, nên chưa thể nói lần nào thật sự tốt hơn.
+
+### Điều chỉnh tiếp theo và lý do
+
+Giữ model Lần 2 làm mốc so sánh. Không tăng thêm epoch, vì model đã dừng trước khi dùng hết 12 epoch. Cách có khả năng cải thiện nhiều hơn là thêm review Google. Các giá trị lr và batch khác sẽ thử khi đã có dữ liệu đó, để không phải thử lại hai lần.
