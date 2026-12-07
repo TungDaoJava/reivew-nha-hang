@@ -54,6 +54,13 @@ pre code { padding: 0; }
 <td>Macro-F1 dev 0,747</td>
 <td>Gần như bằng Lần 2, không cần học lâu hơn</td>
 </tr>
+<tr>
+<td>4</td>
+<td>2026-12-07</td>
+<td>Tính kappa 298 review gán thử</td>
+<td>Kappa 0,886–0,950</td>
+<td>Đạt, sửa hướng dẫn lên bản 2</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -300,6 +307,120 @@ pre code { padding: 0; }
 <p>Cho học lâu hơn không giúp gì đáng kể: điểm trung bình chỉ hơn 0,002. Điểm của không gian giảm, ba khía cạnh còn lại tăng nhẹ. Mỗi lần chỉ có một seed, và nhãn hiếm của không gian chỉ có 23 đến 33 review dev, nên chưa thể nói lần nào thật sự tốt hơn.</p>
 <h3>Điều chỉnh tiếp theo và lý do</h3>
 <p>Giữ model Lần 2 làm mốc so sánh. Không tăng thêm epoch, vì model đã dừng trước khi dùng hết 12 epoch. Cách có khả năng cải thiện nhiều hơn là thêm review Google. Các giá trị lr và batch khác sẽ thử khi đã có dữ liệu đó, để không phải thử lại hai lần.</p>
+<h2>Lần 4 · 2026-12-07 · Tính Cohen's kappa trên 298 review gán thử</h2>
+<h3>Tại sao cần chạy lần này</h3>
+<p>Trước khi chia nhau gán hết phần review Google còn lại, cần biết hướng dẫn gán nhãn bản 1 đã đủ rõ chưa. Nếu hai người đọc cùng một review mà chọn nhãn khác nhau nhiều, nhãn đó không đáng tin để dạy model, và model cũng không thể đạt điểm cao hơn mức đồng thuận của chính người gán. Cohen's kappa đo mức hai người đồng ý với nhau, sau khi đã trừ phần trùng do may rủi. Từ 0,65 trở lên được coi là đủ dùng.</p>
+<h3>Chạy như thế nào</h3>
+<ul>
+<li>Dữ liệu: 298 review Google chọn ở Lần 1, hai người gán độc lập trên hai Google Sheet riêng (sheet "Gán nhãn", cột Không gian, Giá, Chất lượng món, Phục vụ). Hai người không trao đổi khi gán.</li>
+<li>Ghép hai bảng theo "Mã review", kiểm tra hai bên có cùng tập review và không có ô trống.</li>
+<li>Tính <code>sklearn.metrics.cohen_kappa_score</code> riêng cho từng khía cạnh, kèm tỷ lệ trùng nhãn thô và ma trận nhầm lẫn (bảng đếm "người 1 chọn nhãn này, người 2 chọn nhãn kia").</li>
+<li>Lọc các review hai người chọn khác nhau, xếp theo kiểu bất đồng, để bổ sung ví dụ vào hướng dẫn bản 2.</li>
+<li>Không train model nên không có GPU, seed hay checkpoint. Code chạy trên commit 9511d11.</li>
+</ul>
+<h4>Cách tính Cohen's kappa</h4>
+<p>Kappa trả lời câu hỏi: hai người đồng ý với nhau nhiều hơn mức đoán bừa bao nhiêu? Công thức:</p>
+<p>κ = (p_o − p_e) / (1 − p_e)</p>
+<ul>
+<li>p_o: tỷ lệ review hai người chọn cùng nhãn, gọi là đồng thuận quan sát được.</li>
+<li>p_e: tỷ lệ trùng nhãn nếu mỗi người chọn ngẫu nhiên nhưng vẫn giữ đúng tần suất nhãn của riêng mình, gọi là đồng thuận do may rủi.</li>
+</ul>
+<p>Ví dụ tính tay cho khía cạnh Giá, 298 review:</p>
+<ol>
+<li>Đếm số review hai người chọn cùng nhãn: 190 (không đề cập) + 57 (tích cực) + 20 (trung tính) + 22 (tiêu cực) = 289. Vậy p_o = 289 / 298 = 0,970.</li>
+<li>Đếm số lần mỗi người dùng từng nhãn:</li>
+</ol>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Người gán</th>
+<th>Không đề cập</th>
+<th>Tích cực</th>
+<th>Trung tính</th>
+<th>Tiêu cực</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Người 1</td>
+<td>190</td>
+<td>57</td>
+<td>26</td>
+<td>25</td>
+</tr>
+<tr>
+<td>Người 2</td>
+<td>194</td>
+<td>60</td>
+<td>21</td>
+<td>23</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ol start="3">
+<li>Xác suất hai người cùng chọn "không đề cập" do tình cờ là (190 / 298) × (194 / 298). Làm như vậy cho cả 4 nhãn rồi cộng lại: p_e = (190×194 + 57×60 + 26×21 + 25×23) / 298² = 41.401 / 88.804 = 0,466.</li>
+<li>κ = (0,970 − 0,466) / (1 − 0,466) = 0,504 / 0,534 = 0,943. Số này khớp với kết quả của sklearn trong bảng bên dưới.</li>
+</ol>
+<p>Không dùng luôn tỷ lệ trùng 97%, vì khoảng hai phần ba số ô của Giá là "không đề cập". Hai người chỉ cần cùng hay chọn nhãn này là đã trùng khoảng 47% do tình cờ, và kappa trừ phần đó đi. Cách đọc kết quả: κ = 1 là trùng hoàn toàn, κ = 0 là ngang mức đoán bừa. Thang thường dùng coi 0,61–0,80 là tốt, trên 0,80 là gần như hoàn toàn. Kế hoạch của nhóm lấy ngưỡng 0,65.</p>
+<p>Trong code, hai bảng được ghép theo "Mã review" trước khi tính, để mỗi dòng so đúng cùng một review:</p>
+<pre><code class="language-python">from sklearn.metrics import cohen_kappa_score
+
+m = sheet1.merge(sheet2, on=&quot;Mã review&quot;, suffixes=(&quot;_1&quot;, &quot;_2&quot;))
+for a in [&quot;Không gian&quot;, &quot;Giá&quot;, &quot;Chất lượng món&quot;, &quot;Phục vụ&quot;]:
+    print(a, cohen_kappa_score(m[a + &quot;_1&quot;], m[a + &quot;_2&quot;]))
+</code></pre>
+<h3>Kết quả</h3>
+<p>Hai bảng có cùng 298 mã review, cùng thứ tự, cùng nội dung, không có ô trống hay nhãn lạ.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Khía cạnh</th>
+<th>Cohen's kappa</th>
+<th>Tỷ lệ trùng nhãn</th>
+<th>Số review khác nhãn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Không gian</td>
+<td>0,950</td>
+<td>97,0%</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Giá</td>
+<td>0,943</td>
+<td>97,0%</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Chất lượng món</td>
+<td>0,886</td>
+<td>93,0%</td>
+<td>21</td>
+</tr>
+<tr>
+<td>Phục vụ</td>
+<td>0,928</td>
+<td>95,0%</td>
+<td>15</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Có 49 trong 298 review khác nhãn ở ít nhất một khía cạnh. Kiểu bất đồng hay gặp nhất là một người chọn tích cực, người kia chọn trung tính ở chất lượng món (13 trong 21 review khác nhãn của khía cạnh này), khi review vừa khen món này vừa nói món khác "bình thường". Kiểu thứ hai là một người chọn "không đề cập", người kia gán một cảm xúc, thường vì không chắc chi tiết đó thuộc khía cạnh nào: chỗ đỗ xe, biểu diễn, quán đông phải ghép bàn, tính tiền món phụ. Danh sách đầy đủ được lưu ngoài repo, trong scratchpad của phiên làm việc.</p>
+<h3>Hiểu kết quả này ra sao</h3>
+<p>Cả bốn khía cạnh đều trên ngưỡng 0,65 khá xa, nên hướng dẫn bản 1 đã đủ rõ và không cần gán lại. Chất lượng món thấp nhất vì review hay nhắc nhiều món với nhận xét khác nhau, và bản 1 chưa nói "bình thường" có được coi là chê hay không. Mức đồng thuận cao một phần cũng vì phần lớn ô là "không đề cập", loại ô dễ đồng ý. Kappa đã trừ phần may rủi này, nên con số vẫn đáng tin.</p>
+<p>Kappa cao chưa có nghĩa là nhãn đúng: hai người có thể cùng hiểu sai một luật. Lần rà soát 50 review ở tuần 2 sẽ kiểm tra điều này.</p>
+<h3>Điều chỉnh tiếp theo và lý do</h3>
+<ul>
+<li>Hướng dẫn được nâng lên bản 2 trên Google Docs: thêm mục "Bổ sung ở bản 2" với 13 luật, mỗi luật kèm một review thật bị bất đồng, và mở rộng định nghĩa ba khía cạnh (không khí, nhạc thuộc Không gian; mang món đúng và đủ thuộc Phục vụ; phí tính thêm thuộc Giá).</li>
+<li>Luật "khen kèm nhận xét bình thường thì chọn tích cực" được chọn vì khớp với quy tắc gộp nhãn VLSP đã dùng ở bước ánh xạ (trung tính đi kèm một cảm xúc thì lấy cảm xúc đó). Hướng khác là luôn chọn trung tính, nhưng khi đó nhãn Google và nhãn VLSP sẽ theo hai quy ước khác nhau.</li>
+<li>49 review bất đồng cần chốt một nhãn cuối theo bản 2 trước khi đưa vào tập train. Nếu khi gán phần còn lại, câu tô vàng vẫn tập trung ở cùng các kiểu này, nghĩa là luật bản 2 chưa đủ rõ và cần sửa tiếp.</li>
+</ul>
 
 </body>
 </html>
