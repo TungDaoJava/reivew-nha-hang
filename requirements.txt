@@ -8,5 +8,6 @@ sentencepiece
 py_vncorenlp>=0.1.4
 emoji==2.16.*
 markdown>=3.5
+matplotlib>=3.7  # hình cho báo cáo (src/calibrate.py)
 # torch: cài riêng theo hướng dẫn README (bản CPU hoặc GPU)
 ruff  # format code, hook trong .claude/ dùng

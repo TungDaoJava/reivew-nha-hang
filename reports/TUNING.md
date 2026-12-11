@@ -6,6 +6,14 @@
 | 2   | 2026-12-05 | Train PhoBERT chỉ dùng VLSP     | Macro-F1 dev 0,745           | Dùng làm mốc so sánh, chưa tuning |
 | 3   | 2026-12-05 | Tăng số epoch tối đa lên 12     | Macro-F1 dev 0,747           | Gần như bằng Lần 2, không cần học lâu hơn |
 | 4   | 2026-12-07 | Tính kappa 298 review gán thử   | Kappa 0,886–0,950            | Đạt, sửa hướng dẫn lên bản 2 |
+| 5   | 2026-12-11 | Kiểm tra nhãn vòng 2 (1.194 review) | Không lỗi kỹ thuật, đủ 30 quán | Đưa vào bước rà soát và chia tập |
+| 6   | 2026-12-11 | Rà soát ngẫu nhiên 50 review vòng 2 | 0 ô sai rõ, 3 ô ranh giới / 200 ô | Nhãn đủ tốt, không gán lại |
+| 7   | 2026-12-11 | Kiểm tra nhãn cuối 298 review gán thử | Đủ 49 review đã chốt, 3 ô cần xác nhận | Ghép đủ 1.492 review để chia tập |
+| 8   | 2026-12-11 | Chia review Google theo nhà hàng | 998 / 249 / 245 review, 20 / 5 / 5 quán | Sẵn sàng train VLSP + Google |
+| 9   | 2026-12-11 | Train VLSP + Google, lưới lr × batch | Tốt nhất lr 3e-5, batch 16: Google val 0,813, VLSP dev 0,752 | Chạy thêm 2 seed để kiểm tra |
+| 10  | 2026-12-11 | Cấu hình tốt nhất với seed 13 và 2026 | Google val 0,812 ± 0,001, VLSP dev 0,751 ± 0,002 | Chốt lr 3e-5, batch 16, model seed 42 |
+| 11  | 2026-12-11 | Train lại bản chỉ VLSP, cùng cấu hình | Google val 0,754 (VLSP + Google: 0,813), VLSP dev 0,744 | Review Google giúp +0,059, dùng model VLSP + Google |
+| 12  | 2026-12-11 | Hiệu chỉnh độ tin cậy, chọn ngưỡng | T 0,72–0,84; ngưỡng 0,50 / 0,50 / 0,80 / 0,50; chuyển 7,3% số ô | Dùng làm cấu hình ban đầu cho hệ thống kết hợp |
 
 ## Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn
 
@@ -220,3 +228,441 @@ Kappa cao chưa có nghĩa là nhãn đúng: hai người có thể cùng hiểu
 - Hướng dẫn được nâng lên bản 2 trên Google Docs: thêm mục "Bổ sung ở bản 2" với 13 luật, mỗi luật kèm một review thật bị bất đồng, và mở rộng định nghĩa ba khía cạnh (không khí, nhạc thuộc Không gian; mang món đúng và đủ thuộc Phục vụ; phí tính thêm thuộc Giá).
 - Luật "khen kèm nhận xét bình thường thì chọn tích cực" được chọn vì khớp với quy tắc gộp nhãn VLSP đã dùng ở bước ánh xạ (trung tính đi kèm một cảm xúc thì lấy cảm xúc đó). Hướng khác là luôn chọn trung tính, nhưng khi đó nhãn Google và nhãn VLSP sẽ theo hai quy ước khác nhau.
 - 49 review bất đồng cần chốt một nhãn cuối theo bản 2 trước khi đưa vào tập train. Nếu khi gán phần còn lại, câu tô vàng vẫn tập trung ở cùng các kiểu này, nghĩa là luật bản 2 chưa đủ rõ và cần sửa tiếp.
+
+## Lần 5 · 2026-12-11 · Kiểm tra nhãn vòng 2 của 1.194 review Google
+
+### Tại sao cần chạy lần này
+
+Phần review Google còn lại (1.194 review, ngoài 298 review gán thử ở Lần 4) đã gán xong trên Google Sheet "Gán nhãn review nhà hàng (round 2)", theo hướng dẫn bản 2. Trước khi đưa vào tập train cần chắc rằng bảng nhãn không có lỗi kỹ thuật: thiếu hoặc thừa review, mã review bị sửa, ô trống, nhãn viết sai chính tả. Một lỗi như vậy lọt vào thì model học sai mà không ai biết. Cũng cần đếm số nhãn của từng khía cạnh để biết nhãn hiếm hiếm đến mức nào, vì điều này quyết định có cần trọng số nhãn như với VLSP hay không.
+
+### Chạy như thế nào
+
+- Dữ liệu: sheet "Gán nhãn" (1.194 dòng, cột Mã review, Mã quán, Nội dung review và bốn cột nhãn), tải về dạng CSV. Bản tải về lưu ngoài repo vì là review Google.
+- So với `data/raw/google_to_label.csv`, phần `gan_thu = 0`: cùng tập mã review, mã quán và nội dung review khớp từng dòng.
+- Kiểm tra mọi ô nhãn đều thuộc 4 giá trị: Không đề cập, Tích cực, Trung tính, Tiêu cực.
+- Đếm số nhãn theo từng khía cạnh và số review theo từng quán. So tỷ lệ nhãn với 298 review gán thử để xem hai phần có cùng kiểu dữ liệu không.
+- Không train model nên không có GPU, seed hay checkpoint. Code chạy trên commit d5a574e.
+
+### Kết quả
+
+Không tìm thấy lỗi kỹ thuật nào:
+
+| Kiểm tra                                                    | Kết quả |
+| ----------------------------------------------------------- | ------- |
+| Số dòng trên sheet so với số review `gan_thu = 0`           | 1.194 / 1.194 |
+| Mã review trùng, thiếu, thừa, hoặc lẫn với 298 review gán thử | 0 |
+| Mã quán khác với file gốc                                   | 0 |
+| Nội dung review khác với file gốc                           | 0 |
+| Ô trống, nhãn ngoài 4 giá trị, nhãn có dấu cách thừa          | 0 |
+
+Đủ 30 quán, mỗi quán 35 đến 45 review. Số nhãn theo từng khía cạnh (số trong ngoặc là tỷ lệ trên 1.194 review):
+
+| Khía cạnh      | Không đề cập | Tích cực    | Trung tính  | Tiêu cực    |
+| -------------- | ------------ | ----------- | ----------- | ----------- |
+| Không gian     | 664 (55,6%)  | 337 (28,2%) | 54 (4,5%)   | 139 (11,6%) |
+| Giá            | 770 (64,5%)  | 240 (20,1%) | 74 (6,2%)   | 110 (9,2%)  |
+| Chất lượng món | 131 (11,0%)  | 725 (60,7%) | 198 (16,6%) | 140 (11,7%) |
+| Phục vụ        | 459 (38,4%)  | 433 (36,3%) | 58 (4,9%)   | 244 (20,4%) |
+
+Có 13 review được gán "không đề cập" ở cả bốn khía cạnh. Đọc lại cả 13 thì phần lớn là khen chung chung ("trải nghiệm lần đầu ok"), câu hỏi ("Quán có bún chó ko các bác?") hoặc nội dung không liên quan, nên nhãn hợp lý. Có hai trường hợp đáng xem lại: một review nói "ok trong tầm giá" (có thể là Giá tích cực), và một review bị cắt cụt ngay từ lúc lấy từ Google Maps nên không đủ nội dung để gán.
+
+Với 298 review gán thử, chỉ có sẵn số nhãn Giá của người gán thứ nhất (Lần 4): 63,8% không đề cập, 19,1% tích cực, 8,7% trung tính, 8,4% tiêu cực. Tỷ lệ này gần với phần vòng 2. Ba khía cạnh còn lại chưa so được.
+
+### Hiểu kết quả này ra sao
+
+Bảng nhãn vòng 2 sạch về mặt kỹ thuật, có thể đưa vào bước chia tập. Kiểm tra này chỉ cho biết bảng không bị hỏng, chưa cho biết nhãn có đúng hay không. Phần đó thuộc bước rà soát 50 review.
+
+So với VLSP, review Google chê nhiều hơn hẳn: tiêu cực chiếm 11,7% ở chất lượng món và 20,4% ở phục vụ, trong khi ở VLSP train chỉ 83 trên 2.921 review (2,8%) chê món ăn. Đây là điều đã thấy trong số liệu. Phỏng đoán là thêm dữ liệu Google sẽ giúp model đoán nhãn tiêu cực tốt hơn, và sẽ kiểm tra bằng F1 của nhãn tiêu cực khi train ở các lần sau. Nhãn hiếm nhất vẫn là trung tính ở không gian, giá và phục vụ (dưới 7%), nên vẫn giữ trọng số nhãn như khi train VLSP.
+
+### Điều chỉnh tiếp theo và lý do
+
+Không phải sửa gì trong bảng. Bước tiếp theo là rà soát ngẫu nhiên 50 review để ước lượng tỷ lệ gán sai. Sau đó ghép với 298 review gán thử (đã chốt nhãn cho 49 review bất đồng) rồi chia tập theo nhà hàng.
+
+## Lần 6 · 2026-12-11 · Rà soát ngẫu nhiên 50 review vòng 2
+
+### Tại sao cần chạy lần này
+
+Lần 5 chỉ cho thấy bảng nhãn không bị hỏng về kỹ thuật, chưa cho biết nhãn có đúng không. Kappa cao ở Lần 4 cũng chưa đủ, vì hai người có thể cùng hiểu sai một luật, và ở vòng 2 mỗi review chỉ có một người gán nên không còn ai đối chiếu. Rà soát một mẫu ngẫu nhiên cho biết tỷ lệ gán sai ước chừng bao nhiêu, và lỗi hay rơi vào kiểu nào.
+
+### Chạy như thế nào
+
+- Lấy ngẫu nhiên 50 trong 1.194 review vòng 2 bằng `DataFrame.sample(50, random_state=42)`, tức 200 ô nhãn.
+- Người rà soát đọc từng review và nhãn đã gán, đối chiếu với hướng dẫn bản 2. Ô nào sai thì ghi nhãn đề xuất và lý do.
+- Chú ý hai lỗi kế hoạch đã nêu: nhầm "không đề cập" với "trung tính", và các kiểu bất đồng hay gặp ở Lần 4 (khen kèm "bình thường" ở chất lượng món, chi tiết khó xếp khía cạnh như chỗ đỗ xe hay phí tính thêm).
+- Lần rà soát này do Claude làm, chưa có người trong nhóm kiểm lại, nên các ô bị đánh dấu sai là đề xuất, chờ nhóm duyệt rồi mới sửa trong dữ liệu.
+
+### Kết quả
+
+Trong 200 ô nhãn của 50 review, không có ô nào sai rõ ràng. Có 3 ô nằm ở ranh giới, đọc theo cách nào cũng bảo vệ được, nên giữ nguyên:
+
+| Mã review   | Ô    | Nhãn đã gán | Lý do còn phân vân |
+| ----------- | ---- | ----------- | ------------------ |
+| gc94921852e | Không gian | Tích cực | Chỉ dựa vào "dụng cụ ăn uống sạch sẽ". Dụng cụ ăn có thể coi là vệ sinh của quán (Không gian) hoặc không thuộc khía cạnh nào. |
+| gcb9886a4db | Giá | Tiêu cực | "Phí tiền" là chê bánh dở chứ không nói giá cao. Có thể chọn "không đề cập". |
+| g03527b5de8 | Không gian | Không đề cập | "Ngon, sạch sẽ đồ tươi sống": chữ "sạch sẽ" có thể nói về quán hoặc về đồ ăn. |
+
+Các kiểu khó ở Lần 4 đều được gán theo cùng một cách trong mẫu:
+
+- Review vừa khen vừa chê món rõ ràng (ví dụ "mỳ tương đen 5/5, mỳ lạnh 0/5") được gán trung tính ở chất lượng món. Có 6 review như vậy.
+- Review chỉ ghi số tiền mà không khen chê ("hai người hết khoảng 470.000₫", "50k/phần") được gán Giá trung tính, khớp cách VLSP gán.
+- Nhạc và biểu diễn được xếp vào Không gian, lên món chậm hoặc xếp bàn sai được xếp vào Phục vụ, chỗ đỗ xe được để "không đề cập".
+- Không thấy ô nào nhầm "không đề cập" với "trung tính".
+
+Không thấy lỗi nào trong mẫu không có nghĩa là tỷ lệ lỗi bằng 0. Với 0 lỗi trên 50 review, theo quy tắc "ba trên n" (cận trên khoảng tin cậy 95% khi không gặp lỗi nào là khoảng 3/n), tỷ lệ review có ít nhất một ô sai có thể vẫn tới khoảng 6%, tính theo ô là khoảng 1,5%.
+
+### Hiểu kết quả này ra sao
+
+Nhãn vòng 2 đủ tốt để train, không cần gán lại phần nào. Điều này khớp với kappa cao ở Lần 4: luật bản 2 đã gỡ được các kiểu bất đồng hay gặp, và người gán áp dụng chúng đều tay.
+
+Có hai giới hạn cần nói rõ khi trình bày:
+
+- Người rà soát là Claude, đối chiếu theo luật bản 2 như đã tóm tắt ở Lần 4 chứ không đọc toàn văn tài liệu trên Google Docs. Nếu có luật nào trong tài liệu khác với tóm tắt đó thì có thể đã bỏ sót lỗi. Cách kiểm tra là một thành viên trong nhóm đọc lại cùng 50 review này (danh sách lưu ngoài repo) và so kết quả.
+- 50 review chỉ phát hiện được kiểu lỗi xảy ra khá thường xuyên. Lỗi hiếm, ví dụ chỉ dưới 2% review, rất có thể không xuất hiện trong mẫu.
+
+### Điều chỉnh tiếp theo và lý do
+
+Không sửa ô nào. Ba ô ranh giới có thể thêm vào hướng dẫn thành luật rõ hơn (dụng cụ ăn, "phí tiền", "sạch sẽ" không rõ chủ ngữ), nhưng chỉ chiếm 1,5% số ô nên không đáng gán lại dữ liệu. Bước tiếp theo là ghép 1.194 review này với 298 review gán thử rồi chia tập theo nhà hàng.
+
+## Lần 7 · 2026-12-11 · Kiểm tra nhãn cuối của 298 review gán thử
+
+### Tại sao cần chạy lần này
+
+Ở Lần 4, hai người gán khác nhau ở 49 trong 298 review gán thử, và các review này cần chốt một nhãn cuối theo hướng dẫn bản 2 trước khi vào tập train. Nhóm đã chốt trên sheet "Gán nhãn review nhà hàng (round 1) - final". Cần xác nhận sheet này đủ 298 review, không có ô trống hay nhãn lạ, và mọi ô bất đồng đã được chọn một trong hai nhãn hoặc một nhãn khác có lý do.
+
+### Chạy như thế nào
+
+- Tải sheet "final" và hai sheet gốc của hai người gán (round 1 - Nguyên, round 1 - Dũng) dạng CSV, lưu ngoài repo.
+- Kiểm tra giống Lần 5: so mã review, mã quán và nội dung với phần `gan_thu = 1` của `data/raw/google_to_label.csv`; mọi ô nhãn thuộc 4 giá trị.
+- So nhãn cuối với hai bản gốc: ô hai người giống nhau thì nhãn cuối phải giữ nguyên; ô hai người khác nhau thì đếm nhãn cuối theo người nào hoặc là nhãn thứ ba.
+
+### Kết quả
+
+Sheet "final" sạch về mặt kỹ thuật: đủ 298 review, không trùng mã, mã quán và nội dung khớp file gốc, không có ô trống hay nhãn ngoài 4 giá trị.
+
+Đối chiếu với hai bản gốc:
+
+| Loại ô                                   | Số ô | Nhãn cuối |
+| ---------------------------------------- | ---- | --------- |
+| Hai người khác nhau (thuộc 49 review)    | 54   | 32 theo Nguyên, 21 theo Dũng, 1 nhãn thứ ba |
+| Hai người giống nhau                     | 1.138 | 1.136 giữ nguyên, 2 bị đổi |
+
+Như vậy cả 49 review bất đồng đều đã được chốt nhãn. Ba ô có nhãn cuối khác cả hai bản gốc hoặc khác nhãn hai người đã thống nhất:
+
+| Mã review   | Ô              | Bản gốc                   | Nhãn cuối | Nội dung liên quan |
+| ----------- | -------------- | ------------------------- | --------- | ------------------ |
+| g3d9fbdd87a | Chất lượng món | Cả hai: Trung tính        | Tiêu cực  | "mắm tôm khá đậm và mặn", "dồi thì ăn cũng được", "nói chung ăn được", "6.75/10" |
+| gbc36dcfd9b | Phục vụ        | Cả hai: Trung tính        | Tích cực  | "Đồ khai vị ra hơi chậm", "mang ồ ạt cả chồng", "Nhân viên ngoan, lễ phép" |
+| gd52515ff35 | Giá            | Không đề cập / Trung tính | Tiêu cực  | "bát 40" rồi chê phần ăn ít, không chê giá trực tiếp |
+
+Số nhãn cuối của 298 review:
+
+| Khía cạnh      | Không đề cập | Tích cực | Trung tính | Tiêu cực |
+| -------------- | ------------ | -------- | ---------- | -------- |
+| Không gian     | 160          | 89       | 18         | 31       |
+| Giá            | 191          | 60       | 20         | 27       |
+| Chất lượng món | 39           | 167      | 57         | 35       |
+| Phục vụ        | 106          | 114      | 23         | 55       |
+
+### Hiểu kết quả này ra sao
+
+Phần gán thử đã sẵn sàng. Ghép với 1.194 review vòng 2 (Lần 5) là đủ 1.492 review Google có nhãn, của 30 quán.
+
+Ba ô ở bảng trên có thể là quyết định có chủ ý khi chốt nhãn, nhưng chưa thấy ghi lý do. Ô gbc36dcfd9b có vẻ ngược quy tắc gộp nhãn: review vừa chê lên món chậm vừa khen nhân viên lễ phép, theo quy tắc "vừa khen vừa chê thì trung tính" thì nên là trung tính như hai người đã gán. Hai ô kia đọc theo cách nào cũng bảo vệ được. Ba ô trên 1.192 ô nên không ảnh hưởng đáng kể đến việc train. Chỉ đáng sửa nếu người chốt nhãn thấy đó là nhầm lẫn.
+
+### Điều chỉnh tiếp theo và lý do
+
+Giữ nguyên nhãn cuối cho tới khi người chốt nhãn xác nhận ba ô trên. Bước tiếp theo là ghép hai phần thành một bảng 1.492 review và chia train/val/test 70/15/15 theo nhà hàng.
+
+## Lần 8 · 2026-12-11 · Chia 1.492 review Google theo nhà hàng
+
+### Tại sao cần chạy lần này
+
+Review Google cần được chia thành ba tập: train để model học, val để chọn cấu hình và epoch tốt nhất, test để chấm điểm một lần duy nhất ở cuối. Nếu chia ngẫu nhiên từng review, review của cùng một quán sẽ nằm ở cả train lẫn test. Review cùng quán hay nhắc cùng món, cùng tên nhân viên, cùng kiểu chê, nên model có thể "nhớ" quán thay vì hiểu câu, và điểm test sẽ cao hơn thực tế. Vì vậy chia theo nhà hàng: mỗi quán chỉ nằm trong đúng một tập. Đây là lý do cột `restaurant_id` được thêm từ Lần 1.
+
+### Chạy như thế nào
+
+- Dữ liệu: 298 review gán thử (nhãn cuối, Lần 7) và 1.194 review vòng 2 (Lần 5), xuất từ Google Sheet ra `data/raw/google_labeled/`.
+- Script `src/split_google.py` kiểm tra lại hai file với `data/raw/google_to_label.csv` (đủ mã review, mã quán và nội dung khớp, nhãn hợp lệ), đổi nhãn chữ sang số theo quy ước của nhóm (0 không đề cập, 1 tích cực, 2 trung tính, 3 tiêu cực), rồi làm sạch và tách từ bằng đúng hàm `clean_text` và VnCoreNLP đã dùng cho VLSP. Dùng chung hàm để model đọc review Google giống hệt cách đọc review VLSP.
+- Chia bằng `GroupShuffleSplit` của sklearn, nhóm theo `restaurant_id`, seed 42. Bước 1 tách 15% số quán làm test, bước 2 tách 15/85 số quán còn lại làm val. Tỷ lệ tính theo số quán chứ không theo số review.
+- Đầu ra `data/raw/google_split/google_{train,val,test}.csv` và `label_counts.csv`, nằm trong `data/raw` nên không lên GitHub. Code chưa commit, chạy trên commit d5a574e cộng script mới.
+
+### Kết quả
+
+Chạy hai lần cho ra file giống hệt nhau (cùng mã md5). Không quán nào nằm ở hai tập.
+
+| Tập   | Số review | Tỷ lệ  | Số quán |
+| ----- | --------- | ------ | ------- |
+| Train | 998       | 66,9%  | 20      |
+| Val   | 249       | 16,7%  | 5       |
+| Test  | 245       | 16,4%  | 5       |
+
+Phân bố nhãn (tỷ lệ trên số review của từng tập):
+
+| Tập   | Khía cạnh      | Không đề cập | Tích cực    | Trung tính  | Tiêu cực    |
+| ----- | -------------- | ------------ | ----------- | ----------- | ----------- |
+| Train | Không gian     | 540 (54,1%)  | 284 (28,5%) | 53 (5,3%)   | 121 (12,1%) |
+| Train | Giá            | 651 (65,2%)  | 176 (17,6%) | 65 (6,5%)   | 106 (10,6%) |
+| Train | Chất lượng món | 112 (11,2%)  | 569 (57,0%) | 188 (18,8%) | 129 (12,9%) |
+| Train | Phục vụ        | 398 (39,9%)  | 329 (33,0%) | 51 (5,1%)   | 220 (22,0%) |
+| Val   | Không gian     | 123 (49,4%)  | 86 (34,5%)  | 11 (4,4%)   | 29 (11,6%)  |
+| Val   | Giá            | 134 (53,8%)  | 75 (30,1%)  | 21 (8,4%)   | 19 (7,6%)   |
+| Val   | Chất lượng món | 23 (9,2%)    | 158 (63,5%) | 40 (16,1%)  | 28 (11,2%)  |
+| Val   | Phục vụ        | 84 (33,7%)   | 104 (41,8%) | 20 (8,0%)   | 41 (16,5%)  |
+| Test  | Không gian     | 161 (65,7%)  | 56 (22,9%)  | 8 (3,3%)    | 20 (8,2%)   |
+| Test  | Giá            | 176 (71,8%)  | 49 (20,0%)  | 8 (3,3%)    | 12 (4,9%)   |
+| Test  | Chất lượng món | 35 (14,3%)   | 165 (67,3%) | 27 (11,0%)  | 18 (7,3%)   |
+| Test  | Phục vụ        | 83 (33,9%)   | 114 (46,5%) | 10 (4,1%)   | 38 (15,5%)  |
+
+### Hiểu kết quả này ra sao
+
+Tỷ lệ 67/17/16 lệch nhẹ so với 70/15/15 vì chỉ có 30 quán: 15% của 30 là 4,5, sklearn làm tròn lên 5 quán cho mỗi tập val và test. Đây là cái giá của việc chia theo quán, chấp nhận được.
+
+Điều cần nhớ khi đọc kết quả train sau này:
+
+- Val và test mỗi tập chỉ có 5 quán, nên điểm phụ thuộc nhiều vào việc 5 quán đó là quán nào. Ví dụ test có ít review chê hơn train (tiêu cực ở phục vụ 15,5% so với 22,0%), và nhiều "không đề cập" hơn ở không gian (65,7% so với 54,1%). Đây là khác biệt giữa các quán, không phải lỗi chia.
+- Nhãn trung tính ở test rất ít: 8 review ở không gian, 8 ở giá, 10 ở phục vụ. Đoán đúng hay sai thêm một hai câu là F1 của nhãn này đổi nhiều, nên điểm test ở các ô đó chỉ nên đọc như con số tham khảo.
+- Val có nhiều trung tính hơn test một chút (11 đến 40 review mỗi khía cạnh), nên dùng val để chọn cấu hình vẫn đáng tin hơn.
+
+### Điều chỉnh tiếp theo và lý do
+
+Giữ cách chia này, không chia lại để "đẹp" hơn. Chia lại nhiều lần rồi chọn cách có test dễ là một dạng nhìn trước đề thi. Hướng khác đã cân nhắc là chia theo số review và cân bằng nhãn giữa các tập (StratifiedGroupKFold), nhưng với 30 quán thì cải thiện không nhiều, và seed 42 đã được chốt trong kế hoạch từ trước.
+
+Bước tiếp theo là train PhoBERT trên VLSP train cộng Google train (998 review), chọn checkpoint theo macro-F1 trên Google val, đồng thời theo dõi VLSP dev để so với mốc 0,745.
+
+## Lần 9 · 2026-12-11 · Train VLSP + Google, thử 4 cấu hình lr và batch
+
+### Tại sao cần chạy lần này
+
+Từ Lần 2 và Lần 3, kết luận là chỉnh tham số trên VLSP không giúp được bao nhiêu, và hướng có khả năng cải thiện nhiều hơn là thêm review Google. Giờ đã có 998 review Google train (Lần 8). Lần này trả lời hai câu hỏi: thêm review Google thì model đoán review Google tốt đến đâu, và trong 4 cấu hình tốc độ học và batch, cấu hình nào tốt nhất. Lần 3 đã hoãn việc thử lr và batch đến khi có dữ liệu Google để không phải thử hai lần.
+
+### Chạy như thế nào
+
+- Dữ liệu train: VLSP train (2.921 review) cộng Google train (998 review), tổng 3.919 review.
+- Chọn epoch tốt nhất theo macro-F1 trên Google val (249 review, 5 quán). Lý do: model sẽ dùng cho review Google Maps, nên điểm trên review Google là điều quan trọng nhất.
+- Mỗi epoch vẫn chấm thêm VLSP dev (1.290 review) để so với mốc 0,745 của Lần 2, nhưng điểm này không dùng để chọn epoch. Notebook được sửa để chấm thêm tập theo dõi này (khoá `monitor_files`).
+- Tập test VLSP và Google test không được tải lên máy Colab.
+- Lưới 4 cấu hình: lr (tốc độ học) ∈ {2e-5, 3e-5} và batch ∈ {16, 32}. Mọi thứ khác giữ như Lần 2: `vinai/phobert-base-v2`, tối đa 8 epoch, dừng sớm sau 2 epoch không tăng điểm, độ dài tối đa 256 token, warmup 10%, trọng số nhãn căn bậc hai, seed 42. Trọng số nhãn được tính lại trên dữ liệu train mới.
+- Lý do chọn lưới này: lr 2e-5 là giá trị đã dùng, 3e-5 là giá trị phổ biến tiếp theo khi fine-tune PhoBERT. Batch 32 làm mỗi bước học ổn định hơn nhưng số bước giảm một nửa. Mỗi cấu hình đổi một hoặc hai thứ so với cấu hình gốc (2e-5, 16), nên so từng cặp sẽ thấy ảnh hưởng của từng tham số.
+- GPU T4 trên Colab, chạy từ notebook `notebooks/train_phobert.ipynb` bản chưa commit (commit d5a574e cộng thay đổi `monitor_files`). Tên các lần chạy: `phobert-vg-lr2e5-b16`, `phobert-vg-lr2e5-b32`, `phobert-vg-lr3e5-b16`, `phobert-vg-lr3e5-b32`.
+- Mỗi cấu hình chỉ chạy một seed, nên chênh lệch dưới khoảng 0,01 chưa nói lên được cấu hình nào tốt hơn. Cấu hình tốt nhất sẽ được chạy thêm 2 seed ở lần sau.
+
+### Kết quả
+
+Lần chạy đầu tiên (`phobert-vg-lr2e5-b16`) dừng trước khi train, ngay ở bước tải model gốc. Dữ liệu đã tải lên đúng (mã md5 của 5 file khớp với bản trên máy) và đọc được: train 3.919 review, Google val 249 review, VLSP dev 1.290 review. Mốc "luôn đoán nhãn phổ biến nhất" là macro-F1 0,170 trên Google val và 0,207 trên VLSP dev.
+
+Lỗi: Hugging Face trả về 401 vì `vinai/phobert-base-v2` nay là repo có kiểm soát truy cập (gated), phải đăng nhập bằng tài khoản đã chấp nhận điều khoản mới tải được. Ở Lần 2 và Lần 3 repo chưa yêu cầu điều này. Máy Colab điều khiển từ xa không đọc được token trong mục Secrets của Colab (Secrets chỉ đọc được khi chạy từ giao diện Colab). Máy Colab đã được xóa sau khi lấy log.
+
+Không dùng bản `models/phobert-base` có sẵn trên máy để chạy thay, vì đó là PhoBERT bản 1, khác bản 2 đã dùng ở Lần 2 và Lần 3. Đổi model gốc cùng lúc với thêm dữ liệu thì không biết điểm thay đổi là do dữ liệu hay do model.
+
+Sau khi đã tải được bản 2 (tài khoản nhóm được VinAI cấp quyền, tải đúng revision 86cd7fd về `models/phobert-base-v2`, file `bpe.codes` và `vocab.txt` trùng mã md5 với bản lưu từ Lần 2), model gốc được tải lên máy Colab mới và notebook đọc model từ thư mục đó. Lần chạy thứ hai của `phobert-vg-lr2e5-b16` bị ngắt ở epoch 7: lệnh gọi từ xa hết thời gian chờ và việc huỷ lệnh làm dừng luôn tiến trình train. Kết quả 6 epoch đầu (macro-F1 Google val 0,567 → 0,692 → 0,738 → 0,783 → 0,792 → 0,788) không dùng, vì lần chạy chưa xong. Từ đây việc train chạy nền trên Colab bằng một script, ghi log ra file, và phiên làm việc chỉ đọc log định kỳ, nên không còn bị ngắt khi lệnh gọi hết thời gian.
+
+Lần chạy nền đầu tiên chết sau epoch 1, không báo lỗi: tiến trình train được khởi động từ một phiên notebook, và khi phiên đó bị đóng thì tiến trình bị dừng theo. Lần thứ hai chạy trong một phiên riêng (`setsid`). Lần này xong 2 cấu hình rồi máy Colab bị thu hồi khi đang chạy cấu hình thứ ba, khoảng một giờ sau khi tạo. Nguyên nhân chưa rõ: có thể Colab coi máy là không có người dùng vì phiên làm việc chỉ đọc log qua HTTP. Toàn bộ file trên máy mất, kể cả checkpoint. Số liệu của 2 cấu hình đã xong chỉ còn trong log theo dõi:
+
+| Cấu hình            | Epoch tốt nhất | Macro-F1 Google val | Macro-F1 VLSP dev |
+| ------------------- | -------------- | ------------------- | ----------------- |
+| lr 2e-5, batch 16   | 4              | 0,797               | 0,736             |
+| lr 2e-5, batch 32   | 7              | 0,786               | 0,733             |
+
+Hai số này không dùng làm kết quả chính thức vì không còn checkpoint và log đầy đủ. Lần chạy lại tải kết quả về máy ngay khi mỗi cấu hình xong, và chạy một lệnh ngắn trên máy Colab vài phút một lần để máy không bị coi là bỏ không.
+
+Lần chạy thứ ba, trên máy Colab mới, chạy xong cả 4 cấu hình. Kết quả mỗi cấu hình được tải về `models/<tên lần chạy>/` ngay khi xong, và mã md5 của từng file khớp với bản trên Colab.
+
+Macro-F1 tại epoch tốt nhất (chọn theo Google val). Mỗi lần chạy mất khoảng 6 phút cho tối đa 8 epoch:
+
+| Cấu hình          | Epoch tốt nhất | Google val | Không gian | Giá   | Chất lượng món | Phục vụ | VLSP dev |
+| ----------------- | -------------- | ---------- | ---------- | ----- | -------------- | ------- | -------- |
+| lr 2e-5, batch 16 | 7 / 8          | 0,798      | 0,724      | 0,871 | 0,777          | 0,819   | 0,747    |
+| lr 2e-5, batch 32 | 8 / 8          | 0,776      | 0,725      | 0,868 | 0,712          | 0,799   | 0,732    |
+| **lr 3e-5, batch 16** | 6 / 8 (dừng sớm) | **0,813** | 0,760  | 0,898 | 0,755          | 0,839   | **0,752** |
+| lr 3e-5, batch 32 | 6 / 8 (dừng sớm) | 0,802    | 0,737      | 0,866 | 0,779          | 0,827   | 0,731    |
+
+Mốc "luôn đoán nhãn phổ biến nhất" trên Google val là 0,170.
+
+So với model chỉ học VLSP ở Lần 2, trên VLSP dev:
+
+| Khía cạnh      | Lần 2 (chỉ VLSP) | lr 3e-5, batch 16 (VLSP + Google) |
+| -------------- | ---------------- | --------------------------------- |
+| Không gian     | 0,763            | 0,737                             |
+| Giá            | 0,833            | 0,828                             |
+| Chất lượng món | 0,596            | 0,627                             |
+| Phục vụ        | 0,787            | 0,817                             |
+| **Trung bình** | **0,745**        | **0,752**                         |
+
+F1 từng nhãn của cấu hình tốt nhất trên Google val (số trong ngoặc là số review val có nhãn đó):
+
+| Khía cạnh      | Không đề cập | Tích cực    | Trung tính | Tiêu cực   |
+| -------------- | ------------ | ----------- | ---------- | ---------- |
+| Không gian     | 0,955 (123)  | 0,942 (86)  | 0,400 (11) | 0,741 (29) |
+| Giá            | 0,964 (134)  | 0,910 (75)  | 0,829 (21) | 0,889 (19) |
+| Chất lượng món | 0,703 (23)   | 0,926 (158) | 0,659 (40) | 0,731 (28) |
+| Phục vụ        | 0,930 (84)   | 0,951 (104) | 0,585 (20) | 0,889 (41) |
+
+Cấu hình lr 2e-5, batch 16 đã chạy hai lần với cùng seed (lần trên máy bị thu hồi và lần này): lần trước tốt nhất ở epoch 4 với 0,797, lần này ở epoch 7 với 0,798. Điểm gần như bằng nhau nhưng đường đi khác nhau, vì một số phép tính trên GPU không cho kết quả giống hệt nhau giữa các lần chạy.
+
+### Hiểu kết quả này ra sao
+
+Cấu hình lr 3e-5, batch 16 tốt nhất trên Google val (0,813), hơn cấu hình gốc lr 2e-5, batch 16 khoảng 0,015. Đây là điều thấy trong số liệu, nhưng mới là một seed. Chênh lệch giữa các cấu hình (0,776 đến 0,813) chỉ lớn hơn độ lệch giữa hai lần chạy cùng cấu hình một chút, nên Lần 10 chạy thêm 2 seed để kiểm tra.
+
+Hai xu hướng thấy ở cả hai mức lr:
+
+- **Batch 16 tốt hơn batch 32** ở lr 2e-5 (0,798 so với 0,776). Ở lr 3e-5 thì gần bằng nhau (0,813 so với 0,802). Phỏng đoán: với 3.919 review, batch 32 chỉ có khoảng 123 bước học mỗi epoch, ít hơn một nửa so với batch 16, nên trong 8 epoch model học chưa đủ. Dấu hiệu ủng hộ: cấu hình lr 2e-5, batch 32 vẫn tăng điểm đến epoch cuối.
+- **lr 3e-5 tốt hơn lr 2e-5** ở cả hai batch. Học nhanh hơn một chút bù được số epoch ít.
+
+Thêm review Google không làm model kém đi trên VLSP: điểm VLSP dev trung bình 0,752, nhỉnh hơn 0,745 của Lần 2, dù model lần này được chọn theo Google val chứ không phải theo VLSP dev như Lần 2. Chất lượng món tăng từ 0,596 lên 0,627 và phục vụ từ 0,787 lên 0,817. Phỏng đoán là review Google có nhiều câu chê hơn hẳn VLSP (Lần 5), nên model học được nhãn tiêu cực tốt hơn. Không gian lại giảm từ 0,763 xuống 0,737. Cách kiểm tra chắc chắn là Lần 11: train cùng cấu hình chỉ với VLSP, chấm trên cùng hai tập.
+
+Điểm yếu còn lại vẫn là nhãn trung tính: chỉ 0,400 ở không gian và 0,585 ở phục vụ trên Google val. Nhãn này rất hiếm (11 và 20 review val), nên đoán đúng thêm một hai câu là điểm đổi nhiều.
+
+### Điều chỉnh tiếp theo và lý do
+
+Chọn lr 3e-5, batch 16 làm cấu hình chính, và chạy lại với seed 13 và 2026 (Lần 10) để xem điểm 0,813 có ổn định không. Nếu điểm trung bình 3 seed rơi xuống dưới khoảng 0,80, tức ngang cấu hình gốc, thì chọn lr 3e-5 là nhờ may mắn của seed 42.
+
+Chưa thử lr cao hơn nữa hay batch nhỏ hơn: lưới trong kế hoạch là 4 cấu hình, và nhãn trung tính hiếm là vấn đề dữ liệu, chỉnh lr không giải quyết được. Cũng chưa tăng số epoch, vì cấu hình tốt nhất đã tự dừng sớm ở epoch 8.
+
+## Lần 10 · 2026-12-11 · Chạy lại cấu hình tốt nhất với seed 13 và 2026
+
+### Tại sao cần chạy lần này
+
+Mỗi cấu hình ở Lần 9 chỉ chạy một seed (số cố định cho phần ngẫu nhiên, như thứ tự xáo dữ liệu và khởi tạo lớp phân loại). Ở Lần 3, hai lần chạy gần như giống nhau mà điểm từng khía cạnh lệch tới 0,04, nên một seed chưa đủ để chắc cấu hình thắng là thắng thật. Chạy thêm 2 seed cho biết điểm dao động bao nhiêu chỉ do may rủi.
+
+### Chạy như thế nào
+
+Cấu hình có macro-F1 Google val cao nhất ở Lần 9 được chạy lại với seed 13 và seed 2026, mọi thứ khác giữ nguyên. Script tự chọn cấu hình này ngay sau khi 4 lần chạy của Lần 9 xong. Cùng máy T4, cùng dữ liệu, cùng notebook.
+
+### Kết quả
+
+Macro-F1 tại epoch tốt nhất của cấu hình lr 3e-5, batch 16 với 3 seed. Kết quả lưu trong `models/phobert-vg-lr3e5-b16`, `models/phobert-vg-lr3e5-b16-s13` và `models/phobert-vg-lr3e5-b16-s2026`, mã md5 khớp với bản trên Colab.
+
+Trên Google val:
+
+| Seed            | Epoch tốt nhất | Trung bình | Không gian | Giá   | Chất lượng món | Phục vụ |
+| --------------- | -------------- | ---------- | ---------- | ----- | -------------- | ------- |
+| 42              | 6              | 0,813      | 0,760      | 0,898 | 0,755          | 0,839   |
+| 13              | 7              | 0,812      | 0,720      | 0,850 | 0,834          | 0,842   |
+| 2026            | 7              | 0,811      | 0,728      | 0,891 | 0,800          | 0,823   |
+| **Trung bình ± độ lệch chuẩn** | | **0,812 ± 0,001** | 0,736 ± 0,021 | 0,880 ± 0,026 | 0,796 ± 0,040 | 0,835 ± 0,010 |
+
+Trên VLSP dev:
+
+| Seed            | Trung bình | Không gian | Giá   | Chất lượng món | Phục vụ |
+| --------------- | ---------- | ---------- | ----- | -------------- | ------- |
+| 42              | 0,752      | 0,737      | 0,828 | 0,627          | 0,817   |
+| 13              | 0,753      | 0,737      | 0,852 | 0,622          | 0,802   |
+| 2026            | 0,749      | 0,741      | 0,848 | 0,589          | 0,817   |
+| **Trung bình ± độ lệch chuẩn** | **0,751 ± 0,002** | 0,738 ± 0,002 | 0,843 ± 0,013 | 0,613 ± 0,021 | 0,812 ± 0,009 |
+
+### Hiểu kết quả này ra sao
+
+Điểm trung bình rất ổn định: 3 seed cho 0,811 đến 0,813 trên Google val và 0,749 đến 0,753 trên VLSP dev. Vì vậy 0,813 của Lần 9 không phải nhờ may mắn của seed 42. Điểm trung bình 3 seed (0,812) vẫn hơn cấu hình gốc lr 2e-5, batch 16 (0,798) khoảng 0,014, gấp nhiều lần độ lệch giữa các seed. Phải lưu ý cấu hình gốc chỉ có một seed, nên khoảng cách này là ước lượng.
+
+Điểm từng khía cạnh dao động nhiều hơn hẳn điểm trung bình: chất lượng món trên Google val đi từ 0,755 đến 0,834, độ lệch chuẩn 0,040. Lý do là Google val chỉ có 249 review và các nhãn hiếm chỉ vài chục review. Model đoán đúng thêm vài câu ở khía cạnh này thì lại sai thêm vài câu ở khía cạnh khác, nên điểm trung bình gần như không đổi. Khi so khía cạnh giữa hai model, chênh lệch dưới khoảng 0,04 chưa nói lên được gì.
+
+### Điều chỉnh tiếp theo và lý do
+
+Chốt cấu hình lr 3e-5, batch 16. Chọn checkpoint seed 42 (`models/phobert-vg-lr3e5-b16`) làm model chính cho các bước hiệu chỉnh độ tin cậy và chọn ngưỡng, vì đó là seed đã định trước trong kế hoạch. Không chọn seed có điểm val cao nhất: chọn theo val giữa các seed chỉ là chọn theo may rủi, và ba seed gần như bằng nhau. Hướng khác là lấy trung bình dự đoán của cả 3 seed (ensemble), nhưng khi chạy demo phải chạy 3 model, chậm gấp 3 lần trên laptop, nên chưa làm.
+
+## Lần 11 · 2026-12-11 · Train lại bản chỉ dùng VLSP với cùng cấu hình
+
+### Tại sao cần chạy lần này
+
+Để biết review Google giúp được bao nhiêu, cần một model chỉ học VLSP nhưng được chọn và chấm giống hệt model VLSP + Google. Model Lần 2 không dùng làm mốc được, vì nó được chọn theo VLSP dev, khác cấu hình, và chưa được chấm trên Google val.
+
+### Chạy như thế nào
+
+Train chỉ trên VLSP train (2.921 review), với cấu hình tốt nhất của Lần 9 và seed 42. Chọn epoch theo macro-F1 trên Google val, theo dõi VLSP dev, giống Lần 9. So với model VLSP + Google cùng cấu hình, cùng seed thì chỉ khác dữ liệu train, nên chênh lệch là do review Google.
+
+### Kết quả
+
+Kết quả lưu ở `models/phobert-v-lr3e5-b16`, mã md5 khớp với bản trên Colab. Log đầy đủ của cả 7 lần chạy ở Lần 9, 10 và 11 lưu ở `models/colab-grid-2026-12-11/`. Máy Colab đã được xóa sau khi tải xong.
+
+Cùng cấu hình lr 3e-5, batch 16, seed 42, cùng cách chọn epoch theo Google val, chỉ khác dữ liệu train:
+
+| Tập        | Khía cạnh      | Chỉ VLSP (2.921 review) | VLSP + Google (3.919 review) | Chênh lệch |
+| ---------- | -------------- | ----------------------- | ---------------------------- | ---------- |
+| Google val | Không gian     | 0,685                   | 0,760                        | +0,075     |
+| Google val | Giá            | 0,878                   | 0,898                        | +0,020     |
+| Google val | Chất lượng món | 0,660                   | 0,755                        | +0,095     |
+| Google val | Phục vụ        | 0,793                   | 0,839                        | +0,046     |
+| Google val | **Trung bình** | **0,754**               | **0,813**                    | **+0,059** |
+| VLSP dev   | Không gian     | 0,739                   | 0,737                        | −0,002     |
+| VLSP dev   | Giá            | 0,836                   | 0,828                        | −0,008     |
+| VLSP dev   | Chất lượng món | 0,617                   | 0,627                        | +0,010     |
+| VLSP dev   | Phục vụ        | 0,785                   | 0,817                        | +0,032     |
+| VLSP dev   | **Trung bình** | **0,744**               | **0,752**                    | **+0,008** |
+
+Cả hai model đều tốt nhất ở epoch 6 trên 8.
+
+Những nhãn tăng nhiều nhất trên Google val khi thêm review Google: chất lượng món "không đề cập" từ 0,571 lên 0,703, chất lượng món tiêu cực từ 0,588 lên 0,731, không gian tiêu cực từ 0,667 lên 0,741, và giá trung tính từ 0,723 lên 0,829.
+
+### Hiểu kết quả này ra sao
+
+Thêm 998 review Google làm macro-F1 trên Google val tăng 0,059, từ 0,754 lên 0,813. Mức tăng này gấp hơn 50 lần độ lệch giữa các seed đo ở Lần 10 (0,001), nên review Google thật sự giúp model đoán review Google tốt hơn. Tăng nhiều nhất ở chất lượng món (+0,095) và không gian (+0,075). Phỏng đoán là review Google có cách viết khác VLSP (ngắn hơn, nhiều tiếng lóng, chê thẳng hơn) và có nhiều câu chê hơn (Lần 5), nên model học thêm được nhiều kiểu câu chê. Số liệu ủng hộ phỏng đoán này: các nhãn tiêu cực tăng rõ.
+
+Trên VLSP dev, hai model gần như ngang nhau (0,744 và 0,752). Review Google không làm model quên cách đọc review VLSP. Model chỉ dùng VLSP lần này đạt 0,744 trên VLSP dev, gần bằng 0,745 của Lần 2, dù được chọn theo Google val chứ không theo VLSP dev, nên cấu hình mới (lr 3e-5) không làm kết quả trên VLSP kém đi.
+
+Giới hạn của so sánh: mỗi bên chỉ có một seed, và Google val chỉ có 5 quán. Mức tăng trên Google val vẫn có thể co lại khi đo trên Google test (5 quán khác), nhưng khó biến mất hẳn vì nó lớn hơn nhiều so với độ dao động giữa các seed.
+
+### Điều chỉnh tiếp theo và lý do
+
+Dùng model VLSP + Google (`models/phobert-vg-lr3e5-b16`) làm model chính. Giữ model chỉ VLSP (`models/phobert-v-lr3e5-b16`) làm cấu hình (1) cho bảng đánh giá cuối trên tập test ở tuần 4, theo kế hoạch t41. Không tuning thêm trước bước hiệu chỉnh và chọn ngưỡng (Lần 12), vì điểm yếu còn lại là nhãn trung tính rất hiếm, cần thêm dữ liệu chứ chỉnh tham số không giải quyết được.
+
+## Lần 12 · 2026-12-11 · Hiệu chỉnh độ tin cậy và chọn ngưỡng cho từng khía cạnh
+
+### Tại sao cần chạy lần này
+
+Hệ thống sẽ giữ dự đoán của PhoBERT khi model đủ chắc chắn, và chuyển các khía cạnh không chắc sang ChatGPT. Muốn vậy, con số "độ tin cậy" của model phải đáng tin: khi model nói 80% thì phải đúng khoảng 8 trên 10 lần. Model mạng nơ-ron thường quá tự tin hoặc thiếu tự tin, nên cần hiệu chỉnh trước (temperature scaling: chia đầu ra của model cho một số T rồi mới tính xác suất. T > 1 làm model bớt tự tin, T < 1 làm model tự tin hơn). Sau đó mới đặt ngưỡng: độ tin cậy trên ngưỡng thì tin PhoBERT, dưới ngưỡng thì hỏi ChatGPT.
+
+### Chạy như thế nào
+
+- Model: `models/phobert-vg-lr3e5-b16` (seed 42, Lần 9 và 10). Dữ liệu: dự đoán của model trên Google val (249 review, `val_logits.npz` lưu ở epoch tốt nhất). Không dùng tập test.
+- Script `src/calibrate.py`. Mỗi khía cạnh có một T riêng, chọn sao cho NLL nhỏ nhất (NLL: trung bình của −log xác suất model gán cho nhãn đúng, càng nhỏ càng tốt). Đo ECE trước và sau (ECE: chia dự đoán thành 15 nhóm theo độ tin cậy, rồi lấy trung bình độ chênh giữa độ tin cậy và tỷ lệ đúng thật của từng nhóm, càng nhỏ càng tốt).
+- Chọn ngưỡng theo kế hoạch: thử từ 0,50 đến 0,95, bước 0,05. Chọn ngưỡng nhỏ nhất sao cho phần PhoBERT giữ lại đúng ít nhất 90%, và phần chuyển sang ChatGPT không quá 30%. Chọn ngưỡng nhỏ nhất để gọi ChatGPT ít nhất có thể, vì mỗi lần gọi tốn tiền và thời gian.
+- Chưa có matplotlib trong `.venv` nên lần này chưa vẽ reliability diagram và đồ thị đánh đổi. Số liệu đầy đủ vẫn lưu trong `models/phobert-vg-lr3e5-b16/calibration.json`.
+- T và ngưỡng được chọn trên chính Google val, tập đã dùng để chọn epoch và cấu hình. Vì vậy các con số dưới đây lạc quan hơn thực tế. Đánh giá thật làm trên Google test ở tuần 4.
+
+### Kết quả
+
+Temperature scaling trên Google val (249 review). Kết quả lưu ở `models/phobert-vg-lr3e5-b16/calibration.json`:
+
+| Khía cạnh      | T     | NLL trước | NLL sau | ECE trước | ECE sau | Accuracy |
+| -------------- | ----- | --------- | ------- | --------- | ------- | -------- |
+| Không gian     | 0,817 | 0,371     | 0,357   | 0,060     | 0,025   | 0,900    |
+| Giá            | 0,723 | 0,303     | 0,270   | 0,088     | 0,043   | 0,932    |
+| Chất lượng món | 0,843 | 0,459     | 0,449   | 0,054     | 0,057   | 0,843    |
+| Phục vụ        | 0,793 | 0,328     | 0,311   | 0,068     | 0,040   | 0,904    |
+
+Ngưỡng đã chọn:
+
+| Khía cạnh      | Ngưỡng | PhoBERT giữ lại | Đúng trong phần giữ lại | Chuyển ChatGPT | Đạt mục tiêu |
+| -------------- | ------ | --------------- | ----------------------- | -------------- | ------------ |
+| Không gian     | 0,50   | 245 (98,4%)     | 90,6%                   | 1,6%           | có           |
+| Giá            | 0,50   | 244 (98,0%)     | 94,7%                   | 2,0%           | có           |
+| Chất lượng món | 0,80   | 190 (76,3%)     | 90,5%                   | 23,7%          | có           |
+| Phục vụ        | 0,50   | 244 (98,0%)     | 91,8%                   | 2,0%           | có           |
+
+Tính chung cả 4 khía cạnh, khoảng 7,3% số ô (review × khía cạnh) được chuyển sang ChatGPT.
+
+Đánh đổi ở chất lượng món, khía cạnh duy nhất cần ngưỡng cao:
+
+| Ngưỡng | Đúng trong phần giữ lại | Macro-F1 phần giữ lại | Chuyển ChatGPT |
+| ------ | ----------------------- | --------------------- | -------------- |
+| 0,50   | 85,4%                   | 0,770                 | 3,6%           |
+| 0,65   | 89,0%                   | 0,836                 | 12,0%          |
+| 0,70   | 89,3%                   | 0,834                 | 17,3%          |
+| 0,75   | 89,6%                   | 0,833                 | 19,3%          |
+| 0,80   | 90,5%                   | 0,849                 | 23,7%          |
+| 0,85   | 90,4%                   | 0,821                 | 33,3%          |
+| 0,90   | 94,2%                   | 0,865                 | 45,0%          |
+
+### Hiểu kết quả này ra sao
+
+T nhỏ hơn 1 ở cả 4 khía cạnh, tức model đang thiếu tự tin chứ không quá tự tin: nó đoán đúng nhiều hơn mức độ tin cậy nó báo. Điều này hợp với việc train có tăng trọng số cho nhãn hiếm, vì trọng số đó kéo xác suất về phía các nhãn hiếm, làm xác suất của nhãn được chọn thấp đi. Sau hiệu chỉnh, ECE giảm khoảng một nửa ở không gian, giá và phục vụ. Ở chất lượng món ECE gần như không đổi (0,054 thành 0,057), dù NLL vẫn giảm. Với 249 review chia vào 15 nhóm, mỗi nhóm có ít mẫu, nên thay đổi ECE nhỏ như vậy chưa đáng tin.
+
+Ba khía cạnh không gian, giá, phục vụ đã đúng trên 90% ngay ở ngưỡng thấp nhất, nên gần như không cần ChatGPT. Chất lượng món là khía cạnh khó nhất (accuracy 84,3%, thấp nhất trong 4 khía cạnh), và phải chuyển gần một phần tư số review mới đạt 90%. Bảng đánh đổi cho thấy từ ngưỡng 0,65 đến 0,85, tỷ lệ đúng chỉ tăng từ 89,0% lên khoảng 90,5%, trong khi số review phải chuyển tăng gần gấp đôi. Mục tiêu 90% nằm đúng ở chỗ đường cong gần như phẳng, nên ngưỡng 0,80 rất nhạy với vài review: ở 0,85 tỷ lệ đúng còn giảm nhẹ so với 0,80.
+
+Mọi con số ở đây đo trên cùng tập val dùng để chọn model, T và ngưỡng, và tập này chỉ có 5 quán. Tỷ lệ đúng trên test có thể thấp hơn vài phần trăm.
+
+### Điều chỉnh tiếp theo và lý do
+
+Dùng 4 ngưỡng trên làm cấu hình ban đầu cho hệ thống kết hợp (0,50 / 0,50 / 0,80 / 0,50). Với chất lượng món, có thể hạ ngưỡng xuống 0,65 (đúng 89,0%, chỉ chuyển 12%) nếu chi phí ChatGPT quan trọng hơn 1,5 điểm phần trăm độ chính xác. Quyết định này nên đưa ra ở bước t34, khi đã đo ChatGPT trả lời đúng bao nhiêu trên chính những review bị chuyển. Nếu ChatGPT đúng không hơn 85% trên các review đó thì chuyển sang nó cũng không lợi gì.
+
+Chưa có reliability diagram và đồ thị đánh đổi vì thiếu matplotlib. Sau khi cài matplotlib vào `.venv`, chạy lại `python src/calibrate.py --run models/phobert-vg-lr3e5-b16` sẽ ra cùng số liệu và thêm 2 hình trong `reports/figures/`.
