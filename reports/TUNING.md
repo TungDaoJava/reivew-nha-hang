@@ -18,6 +18,7 @@
 | 14  | 2026-12-13 | Kiểm tra code dự đoán CPU trên Google val | Nhãn khớp notebook 100%, tách từ khớp 249/249, macro-F1 0,813 | Code dự đoán đáng tin, gắn LLM |
 | 15  | 2026-12-13 | Hệ thống kết hợp PhoBERT + LLM trên Google val | Macro-F1 0,839 (PhoBERT 0,813); món: LLM đúng 81% so với PhoBERT 64% trên ô chuyển | Chốt ngưỡng món 0,65 (kém 0,003, gọi LLM ít hơn 39%), khoá cấu hình cho test |
 | 16  | 2026-12-13 | Đánh giá cuối 4 cấu hình trên VLSP test và Google test (v1.0) | Google: ChatGPT toàn bộ 0,912, kết hợp 0,833, PhoBERT 0,822; VLSP: kết hợp 0,718 cao nhất | ChatGPT chính xác nhất trên review Google, kết hợp rẻ hơn khoảng 10 lần; không chỉnh theo test |
+| 17  | 2026-12-13 | Phân tích lỗi trên test (t43) | Google: 62 ô sai, 57 do PhoBERT sai mà chắc, ChatGPT đúng 48; VLSP: 169/461 ô khác là món TC→TT | Lỗi chính là sai mà chắc và câu vừa khen vừa chê; ghi hướng cải thiện cho báo cáo |
 
 ## Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn
 
@@ -885,3 +886,44 @@ Không chỉnh cấu hình: kết quả test là kết quả cuối. Các việc
 - Phân tích lỗi (t43) trên Google test: nhóm các ô hệ thống kết hợp sai theo loại (mỉa mai, phủ định, so sánh, nhầm "không đề cập" với "trung tính", nhãn có thể sai), và xem riêng các ô PhoBERT sai mà vẫn chắc ở phục vụ.
 - Trên VLSP: so các ô ChatGPT và nhãn VLSP khác nhau để kiểm tra phỏng đoán về quy ước nhãn.
 - Hướng cải tiến nên nêu trong báo cáo, kèm lý do, không thực hiện trên test hiện tại: (1) đo ChatGPT toàn bộ trên val rồi chọn lại ngưỡng theo tiêu chí chi phí và độ chính xác; (2) ngưỡng riêng cao hơn cho phục vụ, khía cạnh PhoBERT kém nhất trên Google; (3) nếu chi phí không phải ràng buộc chính thì ChatGPT toàn bộ là lựa chọn chính xác nhất cho review Google Maps.
+
+## Lần 17 · 2026-12-13 · Phân tích lỗi trên tập test
+
+### Tại sao cần chạy lần này
+
+Lần 16 cho thấy hai điều cần giải thích: trên Google test, ChatGPT toàn bộ hơn hệ thống kết hợp 0,079 (lệch nhiều nhất ở phục vụ), và trên VLSP test thì ngược lại. Phân tích lỗi trả lời: hệ thống kết hợp sai vì những kiểu câu nào, có bao nhiêu lỗi là do PhoBERT sai mà vẫn chắc (ngưỡng không bắt được), và phần chênh trên VLSP có phải do ChatGPT lệch quy ước nhãn VLSP không. Đây là việc t43 của kế hoạch, dùng cho mục phân tích lỗi của báo cáo. Không chỉnh model hay cấu hình theo kết quả này.
+
+### Chạy như thế nào
+
+- Dữ liệu: `models/test_eval/predictions_{google,vlsp}.csv` của Lần 16, nối với văn bản review (Google: `text_raw`; VLSP: cột `Review`). Không gọi lại model hay ChatGPT.
+- Google test: lấy mọi ô hệ thống kết hợp sai (nhãn dự đoán khác nhãn người gán), đếm theo khía cạnh, theo cặp (nhãn đúng → nhãn đoán), theo nguồn (PhoBERT hay ChatGPT) và theo độ tin cậy PhoBERT. Đọc khoảng 50 ô sai, gán mỗi ô vào một nhóm lỗi: mỉa mai, phủ định, so sánh, nhiều khía cạnh trong câu, nhầm "không đề cập" với "trung tính", thiếu ngữ cảnh, nhãn người gán có thể sai.
+- VLSP test: lấy các ô ChatGPT khác nhãn VLSP, đọc một mẫu khoảng 30 ô, xếp vào: ChatGPT sai, nhãn VLSP theo quy ước khác hướng dẫn của nhóm, nhãn VLSP có thể sai.
+- Bản có trích review Google đặt ở `models/test_eval/error_analysis.md` (không đưa lên git vì review Google không được đưa lên repo). Nhật ký này chỉ ghi số đếm và kết luận.
+
+### Kết quả
+
+Bản đầy đủ có ví dụ: `models/test_eval/error_analysis.md` (không đưa lên git). Việc xếp nhóm do một người đọc, nên mang tính chủ quan.
+
+**Google test: 62 ô hệ thống kết hợp sai trên 980 ô.** Không gian 23, phục vụ 21, chất lượng món 11, giá 7. 57 ô sai là do PhoBERT giữ lại vì đủ chắc (18 ô có độ tin cậy từ 0,9, 27 ô từ 0,7 đến 0,9), chỉ 5 ô sai do ChatGPT. ChatGPT toàn bộ đoán đúng 48 trong 62 ô này. Phục vụ có 10 ô trung tính trong test và hệ thống sai 8 ô trong số đó.
+
+| Nhóm lỗi | Số ô |
+| --- | --- |
+| Vừa khen vừa chê (theo hướng dẫn là trung tính, PhoBERT chọn một phía, hoặc ngược lại) | 23 |
+| Gán cảm xúc cho khía cạnh không được nhắc (cảm xúc của khía cạnh khác lan sang) | 18 |
+| Bỏ sót khía cạnh nói gián tiếp (giá qua số tiền, không gian qua nhạc to hay kín chỗ) | 12 |
+| Mỉa mai, biểu tượng cảm xúc như "=))", góp ý gián tiếp | 4 |
+| Khác (văn bản dài kiểu quảng cáo, lỗi chính tả) | 5 |
+
+Khoảng 4–5 ô có nhãn người gán có thể chưa đúng (vẫn tính là lỗi).
+
+**VLSP test: ChatGPT toàn bộ khác nhãn VLSP ở 461 ô trên 2.000.** Cặp nhiều nhất là chất lượng món VLSP tích cực → ChatGPT trung tính (169 ô). PhoBERT chỉ VLSP đúng 313 trong 461 ô đó. Đọc mẫu 30 ô: 10 ô ChatGPT theo đúng hướng dẫn của nhóm nhưng VLSP gán theo quy ước khác (thường là câu khen kèm chê nhẹ), 16 ô ChatGPT sai, 4 ô nhãn VLSP có thể sai.
+
+### Hiểu kết quả này ra sao
+
+Lỗi chính của hệ thống kết hợp trên review Google là "PhoBERT sai mà vẫn chắc": 45 trong 62 ô sai có độ tin cậy từ 0,7 trở lên, nên ngưỡng 0,50–0,65 không chuyển chúng sang ChatGPT, dù ChatGPT đúng phần lớn các ô đó. Đây là lý do chính khiến hệ thống kết hợp thua ChatGPT toàn bộ ở Lần 16. Nhóm lỗi lớn nhất là câu vừa khen vừa chê, đúng nhãn trung tính vốn hiếm trong dữ liệu train; vì macro-F1 tính đều 4 nhãn, vài ô trung tính sai đã kéo điểm phục vụ xuống mạnh.
+
+Trên VLSP, phỏng đoán ở Lần 16 đúng một phần: phần lớn khác biệt nằm ở quy ước "vừa khen vừa chê là trung tính" của nhóm khác cách VLSP gán, nhưng ChatGPT cũng tự sai nhiều với review VLSP dài, nhất là gán cảm xúc cho khía cạnh không được nhắc. Điểm thấp của ChatGPT trên VLSP vì vậy do cả hai nguyên nhân.
+
+### Điều chỉnh tiếp theo và lý do
+
+Không chỉnh model hay cấu hình (đã thấy test). Các hướng cải thiện ghi để đưa vào báo cáo: chọn ngưỡng cao hơn cho phục vụ và không gian trên val, lấy ChatGPT toàn bộ làm mốc so sánh; thêm dữ liệu câu vừa khen vừa chê hoặc tăng trọng số nhãn trung tính; thêm ví dụ ranh giới phạm vi khía cạnh và các ca emoticon, góp ý gián tiếp vào hướng dẫn và few-shot.
