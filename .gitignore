@@ -31,3 +31,6 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 guides/
+### Frontend ###
+node_modules/
+app/frontend/dist/

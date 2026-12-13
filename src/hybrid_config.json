@@ -1,0 +1,18 @@
+{
+  "checkpoint": "models/phobert-vg-lr3e5-b16",
+  "temperature": {
+    "khong_gian": 0.8166142224770099,
+    "gia": 0.7230945837119485,
+    "chat_luong_mon": 0.8428441249204865,
+    "phuc_vu": 0.7927030432875812
+  },
+  "thresholds": {
+    "khong_gian": 0.5,
+    "gia": 0.5,
+    "chat_luong_mon": 0.65,
+    "phuc_vu": 0.5
+  },
+  "prompt_version": "v1",
+  "llm_model": "gpt-5.6-luna",
+  "note": "Chốt sau Lần 15 (2026-12-13) trên Google val: món 0,65 kém 0,80 chỉ 0,003 macro-F1 nhưng gọi LLM ít hơn 39%. Không chỉnh thêm trước khi chạy test."
+}

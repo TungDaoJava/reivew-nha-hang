@@ -10,7 +10,9 @@ data/        raw/ (dữ liệu gốc), clean/ (đã xử lý), labeled/ (tự g�
 models/      PhoBERT, VnCoreNLP và checkpoint
 notebooks/   notebook khám phá dữ liệu
 reports/     hình, bảng kết quả
+scripts/     run_demo.py (chạy demo một lệnh, Windows và macOS)
 src/         script Python
+tests/       unittest (python -m unittest tests.test_core)
 ```
 
 `data/raw/` và `models/` không đưa lên git. `models/` và dữ liệu VLSP trong `data/raw/` mỗi
@@ -20,7 +22,7 @@ mục này trước khi chạy bước 6.
 
 ## Cài đặt trên Windows
 
-Cần **Python 3.10 hoặc 3.11 (64-bit)**, **Java 8 trở lên (64-bit)** và **Git**.
+Cần **Python 3.10 trở lên (64-bit, môi trường của dự án đang dùng 3.13)**, **Java 8 trở lên (64-bit)** và **Git**.
 Các lệnh dưới đây chạy được trong cả Command Prompt và PowerShell, mở terminal
 tại thư mục gốc của repo.
 
@@ -67,9 +69,26 @@ python src/download_data.py
 python src/download_model.py
 ```
 
-Dữ liệu vào `data/raw/`, PhoBERT vào `models/phobert-base/`, bộ tách từ
-VnCoreNLP vào `models/vncorenlp/`. Nếu tải lỗi giữa chừng, chạy lại lệnh là
-tải tiếp.
+Dữ liệu vào `data/raw/`, bộ tách từ VnCoreNLP vào `models/vncorenlp/`. Nếu tải lỗi giữa
+chừng, chạy lại lệnh là tải tiếp. Checkpoint đã train không
+tải bằng script này: train trên Colab bằng `notebooks/train_phobert.ipynb`, hoặc tải từ
+Hugging Face (xem "Tải checkpoint").
+
+#### Tải checkpoint từ Hugging Face
+
+Hai repo là private: cần được chủ repo cấp quyền, rồi đăng nhập một lần bằng `hf auth login`
+(dán token đọc tạo ở https://huggingface.co/settings/tokens).
+
+```sh
+hf download TungDN-PTIT/absa-nhom7-phobert-vg --local-dir models/phobert-vg-lr3e5-b16
+hf download TungDN-PTIT/absa-nhom7-phobert-v --local-dir models/phobert-v-lr3e5-b16
+```
+
+- `absa-nhom7-phobert-vg` (VLSP + Google, có `calibration.json`) là model chính của demo.
+- `absa-nhom7-phobert-v` (chỉ VLSP) chỉ cần khi chạy `src/evaluate_test.py`.
+
+Lệnh `hf` đi kèm huggingface_hub trong `requirements.txt`. Nếu máy báo không có lệnh `hf`, nâng
+cấp huggingface_hub (`pip install -U huggingface_hub`).
 
 ### 5. Làm sạch dữ liệu
 
@@ -103,6 +122,74 @@ python src/build_tuning_html.py
 ```
 
 Đọc `reports/TUNING.md`, ghi `reports/TUNING.html` (một file độc lập, mở thẳng bằng trình duyệt).
+
+### 8. Đánh giá hệ thống kết hợp PhoBERT + LLM
+
+```bat
+python src/evaluate_hybrid.py
+```
+
+Khía cạnh nào PhoBERT chưa chắc (xác suất dưới ngưỡng trong `src/hybrid_config.json`) thì hỏi LLM.
+Script chấm macro-F1 của PhoBERT và của hệ thống kết hợp trên tập val Google
+(`data/raw/google_split/google_val.csv`), kèm số lần gọi, token và độ trễ, ghi
+`models/<run>/hybrid_val.json`. Cần Java, `.env` có `LLM_API_KEY` (xem "Chạy demo"), và tốn
+vài chục lần gọi LLM; câu trả lời được cache nên chạy lại không gọi lại. **Không bao giờ chạy
+trên tập test**: script chỉ đọc tập val. Test chỉ dùng một lần
+khi chốt số liệu cuối.
+
+### 9. Đánh giá cuối trên tập test
+
+```bat
+python src/evaluate_test.py
+```
+
+**Chỉ chạy một lần**, sau khi đã chốt cấu hình (`src/hybrid_config.json`, prompt, checkpoint).
+So 4 cấu hình (PhoBERT chỉ VLSP, PhoBERT VLSP+Google, LLM xử lý toàn bộ, hệ thống kết hợp) trên
+test VLSP (`data/aspects/vlsp2018_test.csv`) và test Google (`data/raw/google_split/google_test.csv`),
+in macro-F1 và chỉ số vận hành (ô chuyển LLM, ô cần kiểm duyệt, token, độ trễ). Cần `.env` có
+`LLM_API_KEY`; khoảng 1000 lần gọi LLM, chạy song song (`--workers`, mặc định 4). Thêm
+`--price-in` và `--price-out` (USD cho 1 triệu token) để in chi phí. Ghi `reports/test_results.json`
+(chỉ số liệu, không có văn bản review) và `models/test_eval/predictions_{vlsp,google}.csv`. Nếu
+`reports/test_results.json` đã có thì script dừng; `--force` chỉ để gọi lại các lần LLM bị lỗi
+(câu trả lời tốt đã cache nên không gọi lại).
+
+## Chạy demo
+
+Cần: Python 3.10 trở lên với môi trường ảo `.venv` đã cài `requirements.txt` và torch (bước 2
+và 3), Java 8 trở lên, Node 18 trở lên, `models/vncorenlp/` (bước 4) và checkpoint
+`models/phobert-vg-lr3e5-b16/` (có `best.pt`, `config.json`, `calibration.json`, tokenizer).
+
+Tạo môi trường ảo trên macOS (Windows xem bước 2 và 3):
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install torch
+.venv/bin/pip install -r requirements.txt
+```
+
+1. Chép `.env.example` thành `.env`, điền `LLM_API_KEY` (không đưa `.env` lên git). Muốn dùng
+   checkpoint khác thì đặt `ABSA_MODEL_DIR`. Thiếu key vẫn chạy được, nhưng ô PhoBERT chưa
+   chắc sẽ chuyển sang "Cần kiểm duyệt".
+2. Chạy một lệnh (tự `npm install` lần đầu, nạp model mất 10 đến 20 giây):
+
+```bat
+python scripts/run_demo.py
+```
+
+macOS: `python3 scripts/run_demo.py`. Script chạy backend (cổng 8080) và Vite dev server
+(cổng 5173), rồi in http://127.0.0.1:5173; Ctrl+C tắt cả hai. Thêm `--build` để build giao
+diện rồi chỉ chạy backend, mở http://127.0.0.1:8080 (backend phục vụ thư mục `dist`).
+
+Chạy tay thay cho script: `python app/backend/main.py`, rồi trong `app/frontend` chạy
+`npm install` và `npm run dev` (hoặc `npm run build` và mở http://127.0.0.1:8080).
+
+DB nằm trong bộ nhớ, nạp từ `data/db/seed.sql` khi khởi động. Nút "Xuất seed.sql" ghi **đè**
+file đó bằng toàn bộ DB hiện tại, bỏ các review trùng review Google (cần có
+`data/raw/google_review/` để đối chiếu). Bộ lọc chỉ bắt review trùng **nguyên văn** sau khi làm
+sạch (chữ thường, gộp khoảng trắng); review Google bị sửa vài chữ hay cắt bớt vẫn lọt qua. Vì
+vậy luôn đọc `git diff data/db/seed.sql` trước khi commit để chắc không có review Google.
+`seed.sql` chỉ nên chứa review demo do người dùng tự nhập; commit bằng tay, backend không tự
+commit.
 
 ## Lỗi thường gặp
 

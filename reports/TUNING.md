@@ -14,6 +14,9 @@
 | 10  | 2026-12-11 | Cấu hình tốt nhất với seed 13 và 2026 | Google val 0,812 ± 0,001, VLSP dev 0,751 ± 0,002 | Chốt lr 3e-5, batch 16, model seed 42 |
 | 11  | 2026-12-11 | Train lại bản chỉ VLSP, cùng cấu hình | Google val 0,754 (VLSP + Google: 0,813), VLSP dev 0,744 | Review Google giúp +0,059, dùng model VLSP + Google |
 | 12  | 2026-12-11 | Hiệu chỉnh độ tin cậy, chọn ngưỡng | T 0,72–0,84; ngưỡng 0,50 / 0,50 / 0,80 / 0,50; chuyển 7,3% số ô | Dùng làm cấu hình ban đầu cho hệ thống kết hợp |
+| 13  | 2026-12-13 | Vẽ hình hiệu chỉnh và đánh đổi sau khi cài matplotlib | Số liệu trùng Lần 12, có 2 hình trong reports/figures | Dùng hình cho báo cáo, không đổi cấu hình |
+| 14  | 2026-12-13 | Kiểm tra code dự đoán CPU trên Google val | Nhãn khớp notebook 100%, tách từ khớp 249/249, macro-F1 0,813 | Code dự đoán đáng tin, gắn LLM |
+| 15  | 2026-12-13 | Hệ thống kết hợp PhoBERT + LLM trên Google val | Macro-F1 0,839 (PhoBERT 0,813); món: LLM đúng 81% so với PhoBERT 64% trên ô chuyển | Chốt ngưỡng món 0,65 (kém 0,003, gọi LLM ít hơn 39%), khoá cấu hình cho test |
 
 ## Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn
 
@@ -666,3 +669,155 @@ Mọi con số ở đây đo trên cùng tập val dùng để chọn model, T v
 Dùng 4 ngưỡng trên làm cấu hình ban đầu cho hệ thống kết hợp (0,50 / 0,50 / 0,80 / 0,50). Với chất lượng món, có thể hạ ngưỡng xuống 0,65 (đúng 89,0%, chỉ chuyển 12%) nếu chi phí ChatGPT quan trọng hơn 1,5 điểm phần trăm độ chính xác. Quyết định này nên đưa ra ở bước t34, khi đã đo ChatGPT trả lời đúng bao nhiêu trên chính những review bị chuyển. Nếu ChatGPT đúng không hơn 85% trên các review đó thì chuyển sang nó cũng không lợi gì.
 
 Chưa có reliability diagram và đồ thị đánh đổi vì thiếu matplotlib. Sau khi cài matplotlib vào `.venv`, chạy lại `python src/calibrate.py --run models/phobert-vg-lr3e5-b16` sẽ ra cùng số liệu và thêm 2 hình trong `reports/figures/`.
+
+## Lần 13 · 2026-12-13 · Vẽ reliability diagram và đồ thị đánh đổi cho Lần 12
+
+### Tại sao cần chạy lần này
+
+Lần 12 chưa vẽ được hai hình vì `.venv` thiếu matplotlib. Hai hình này giúp trình bày bằng mắt điều mà bảng số đã nói: reliability diagram (biểu đồ so độ tin cậy model báo với tỷ lệ đúng thật, model hiệu chỉnh tốt thì các cột nằm sát đường chéo) cho thấy model thiếu tự tin trước hiệu chỉnh và sát đường chéo hơn sau hiệu chỉnh; đồ thị đánh đổi cho thấy ngưỡng tăng thì tỷ lệ đúng phần giữ lại và tỷ lệ chuyển ChatGPT thay đổi thế nào, nhất là ở chất lượng món.
+
+### Chạy như thế nào
+
+Đã cài matplotlib 3.11.2 vào `.venv`. Chạy lại `python src/calibrate.py --run models/phobert-vg-lr3e5-b16`, không đổi gì khác: cùng model seed 42, cùng `val_logits.npz` trên Google val (249 review), cùng cách chọn T và ngưỡng. Không train lại và không dùng tập test. Số liệu T, ECE và ngưỡng phải trùng Lần 12; nếu lệch thì có lỗi trong script hoặc dữ liệu.
+
+### Kết quả
+
+Script chạy xong không lỗi, ra hai hình:
+
+- `reports/figures/phobert-vg-lr3e5-b16_reliability.png`: reliability diagram của 4 khía cạnh, hàng trên trước hiệu chỉnh, hàng dưới sau hiệu chỉnh.
+- `reports/figures/phobert-vg-lr3e5-b16_thresholds.png`: đồ thị đánh đổi, trục ngang là tỷ lệ chuyển sang ChatGPT, trục dọc là accuracy phần PhoBERT giữ lại, vòng tròn đánh dấu ngưỡng đã chọn.
+
+`calibration.json` mới trùng hoàn toàn với bản của Lần 12 (so từng khoá sau khi sắp xếp). T, ECE và ngưỡng giữ nguyên: T 0,817 / 0,723 / 0,843 / 0,793, ngưỡng 0,50 / 0,50 / 0,80 / 0,50.
+
+### Hiểu kết quả này ra sao
+
+Hình reliability cho thấy điều bảng số đã nói. Trước hiệu chỉnh, ở các nhóm độ tin cậy từ 0,6 trở lên, phần lớn cột cao hơn đường chéo, tức model đúng nhiều hơn mức nó báo (thiếu tự tin). Sau hiệu chỉnh, các cột ở vùng 0,8–1,0 nằm sát đường chéo hơn. Các cột ở vùng độ tin cậy thấp nhảy lên xuống rất mạnh (có cột 1,0 cạnh cột 0,3) vì mỗi nhóm chỉ có vài review; đó là nhiễu do mẫu ít, không phải dấu hiệu model hỏng.
+
+Hình đánh đổi cho thấy đường của chất lượng món nằm thấp hơn hẳn ba khía cạnh kia và có một đoạn phẳng từ khoảng 12% đến 33% tỷ lệ chuyển. Đây là lý do ngưỡng 0,80 nhạy: dịch ngưỡng trong đoạn này làm số review phải chuyển thay đổi nhiều nhưng accuracy gần như không đổi.
+
+### Điều chỉnh tiếp theo và lý do
+
+Không đổi cấu hình. Hai hình được dùng cho báo cáo (mục t25, t26 của kế hoạch). Bước tiếp theo vẫn như Lần 12: đo ChatGPT trên các review bị chuyển để quyết ngưỡng chất lượng món.
+
+## Lần 14 · 2026-12-13 · Kiểm tra code dự đoán mới trên Google val, chưa gọi LLM
+
+### Tại sao cần chạy lần này
+
+Từ đây model chạy trong chương trình qua `src/predict.py` (CPU), chứ không qua notebook trên Colab (GPU). Trước khi gắn ChatGPT vào, cần chắc code mới đọc review giống hệt lúc train: nạp đúng trọng số, tách từ giống, chia đúng T từng khía cạnh. Nếu code dự đoán lệch thì mọi số đo của hệ thống kết hợp phía sau đều sai, mà lỗi kiểu này không báo lỗi, chỉ làm điểm thấp đi một cách khó hiểu.
+
+### Chạy như thế nào
+
+- Lệnh: `python src/evaluate_hybrid.py --no-llm` trên `models/phobert-vg-lr3e5-b16` (seed 42), Google val 249 review. Máy tính cá nhân, CPU, không gọi mạng. Không dùng tập test.
+- Kiểm tra 1: tính lại xác suất từ cột `Review_segmented` rồi so với `val_logits.npz` mà notebook lưu lúc train. Tiêu chí: nhãn đoán khớp ít nhất 99% số ô ở mỗi khía cạnh. Không đòi khớp tuyệt đối, vì lúc train tính bằng fp16 trên GPU, giờ tính bằng fp32 trên CPU, nên vài ô sát ranh giới có thể đổi.
+- Kiểm tra 2: lấy văn bản gốc (`text_raw`), chạy lại làm sạch và tách từ, so với `Review_segmented`. Kiểm tra này cho biết web demo, vốn nhận văn bản gốc, có đọc review giống lúc train không.
+- Với `--no-llm` và chưa có cache, mọi ô dưới ngưỡng bị tính là "cần kiểm duyệt" và giữ nhãn PhoBERT, nên macro-F1 kết hợp lúc này bằng macro-F1 PhoBERT. Con số cần xem là macro-F1 PhoBERT, phải xấp xỉ 0,813 của Lần 9, và số ô bị chuyển, phải khớp 7,3% của Lần 12.
+
+### Kết quả
+
+Chạy trên CPU khoảng 1 phút. Kết quả lưu ở `models/phobert-vg-lr3e5-b16/hybrid_val.json`.
+
+Kiểm tra 1, so với `val_logits.npz` sau khi chia T:
+
+| Khía cạnh      | Nhãn đoán khớp | Lệch xác suất lớn nhất |
+| -------------- | -------------- | ---------------------- |
+| Không gian     | 100%           | 0,00103                |
+| Giá            | 100%           | 0,00196                |
+| Chất lượng món | 100%           | 0,00143                |
+| Phục vụ        | 100%           | 0,00125                |
+
+Kiểm tra 2: tách từ lại văn bản gốc ra đúng `Review_segmented` ở cả 249/249 review.
+
+Macro-F1 PhoBERT trên Google val: không gian 0,760, giá 0,898, chất lượng món 0,755, phục vụ 0,839, trung bình **0,813**, trùng Lần 9.
+
+Số ô dưới ngưỡng (sẽ hỏi LLM): không gian 4, giá 5, chất lượng món 59, phục vụ 4, tổng 72 ô trong 70 review. Nếu hạ ngưỡng chất lượng món xuống 0,65 thì còn 43 ô, và chỉ 43 review phải gọi LLM. Vùng [0,65; 0,80) của chất lượng món có 29 ô.
+
+### Hiểu kết quả này ra sao
+
+Code dự đoán mới cho ra cùng kết quả với notebook: mọi nhãn trùng và xác suất chỉ lệch ở chữ số thứ ba, đúng mức chênh do fp16 trên GPU so với fp32 trên CPU. Bước tách từ trong chương trình cũng giống hệt lúc chuẩn bị dữ liệu, nên web demo nhận văn bản gốc vẫn đọc review như lúc train.
+
+Lần 12 đếm 73 ô dưới ngưỡng, lần này 72: phục vụ còn 4 thay vì 5. Một ô có xác suất rất sát 0,50 đã nhích qua ngưỡng do mức lệch 0,001 nói trên. Chênh một ô không ảnh hưởng kết luận, nhưng cho thấy ngưỡng tính trên val vốn nhạy với những ô sát ranh giới.
+
+### Điều chỉnh tiếp theo và lý do
+
+Code đã đáng tin, chuyển sang Lần 15: gọi LLM thật cho 72 ô này. Không cần sửa gì trong code dự đoán.
+
+## Lần 15 · 2026-12-13 · Hệ thống kết hợp PhoBERT + LLM trên Google val
+
+### Tại sao cần chạy lần này
+
+Lần 12 chọn ngưỡng chỉ dựa trên PhoBERT, với giả định rằng ChatGPT xử lý các ô khó tốt hơn PhoBERT. Giả định này chưa được đo. Lần này trả lời ba câu hỏi: hệ thống kết hợp có hơn PhoBERT đơn thuần không; trên đúng các ô bị chuyển, LLM đúng bao nhiêu so với PhoBERT; và với chất lượng món, nên giữ ngưỡng 0,80 hay hạ xuống 0,65 (Lần 12 đã nêu: nếu LLM đúng không hơn khoảng 85% trên các ô đó thì chuyển sang nó không lợi gì).
+
+### Chạy như thế nào
+
+- Lệnh: `python src/evaluate_hybrid.py` (có gọi LLM), cùng model, cùng 249 review Google val, cùng ngưỡng 0,50 / 0,50 / 0,80 / 0,50 trong `src/hybrid_config.json`. Không dùng tập test.
+- LLM: model `gpt-5.6-luna` qua API yescale, temperature 0, prompt phiên bản v1 trong `src/llm.py`. System prompt gồm định nghĩa 4 nhãn, phạm vi 4 khía cạnh và bảng ca khó từ hướng dẫn gán nhãn; thêm 4 ví dụ mẫu (few-shot: cho model xem vài cặp câu hỏi và câu trả lời đúng trước khi hỏi thật) lấy từ hướng dẫn gán nhãn, không lấy từ Google val. Mỗi review chỉ gọi một lần, hỏi gộp các khía cạnh dưới ngưỡng, gửi văn bản gốc chưa tách từ.
+- LLM trả nhãn kèm mức chắc chắn high / medium / low. Nhận high và medium; low, JSON hỏng, nhãn lạ hoặc lỗi API thì ô thành "cần kiểm duyệt" và khi chấm điểm lấy nhãn PhoBERT.
+- Ngưỡng 0,65 cho chất lượng món được tính từ cùng các lần gọi: ô món có xác suất trong [0,65; 0,80) giữ nhãn PhoBERT. Đây là xấp xỉ, vì nếu chạy thật ở 0,65 thì prompt sẽ không hỏi món cho các review đó, câu trả lời cho khía cạnh khác có thể hơi khác.
+- Khoảng 70 lần gọi. Kết quả LLM được cache để chạy lại không tốn thêm.
+- Lưu ý phương pháp: Google val đã dùng để chọn epoch, T và ngưỡng; giờ dùng tiếp để chọn 0,80 hay 0,65. Số liệu lần này vì vậy lạc quan hơn thực tế, số chính thức sẽ lấy từ test ở tuần 4.
+
+### Kết quả
+
+70 lần gọi LLM, không lần nào lỗi, không ô nào bị đánh "cần kiểm duyệt" (LLM không trả mức low lần nào). Tổng 89.618 token vào, 5.756 token ra; độ trễ trung bình 2,35 giây, lâu nhất 4,34 giây. Kết quả lưu ở `models/phobert-vg-lr3e5-b16/hybrid_val.json` và cache `llm_cache_val_v1.json` cùng thư mục.
+
+Macro-F1 trên Google val:
+
+| Khía cạnh      | PhoBERT | Kết hợp (món 0,80) | Kết hợp (món 0,65) |
+| -------------- | ------- | ------------------ | ------------------ |
+| Không gian     | 0,760   | 0,759              | 0,759              |
+| Giá            | 0,898   | 0,904              | 0,904              |
+| Chất lượng món | 0,755   | **0,850**          | 0,838              |
+| Phục vụ        | 0,839   | 0,844              | 0,844              |
+| **Trung bình** | 0,813   | **0,839**          | 0,836              |
+
+Trên đúng các ô bị chuyển sang LLM:
+
+| Khía cạnh      | Số ô | LLM đúng | PhoBERT đúng |
+| -------------- | ---- | -------- | ------------ |
+| Không gian     | 4    | 50%      | 50%          |
+| Giá            | 5    | 60%      | 20%          |
+| Chất lượng món | 59   | 81,4%    | 64,4%        |
+| Phục vụ        | 4    | 50%      | 25%          |
+
+Riêng chất lượng món, vùng độ tin cậy [0,65; 0,80): 29 ô, LLM đúng 79,3%, PhoBERT cũng đúng 79,3%.
+
+Số review phải gọi LLM: 70 với ngưỡng món 0,80, 43 với ngưỡng 0,65.
+
+### Hiểu kết quả này ra sao
+
+Hệ thống kết hợp hơn PhoBERT đơn thuần 0,026 macro-F1 (0,813 lên 0,839), và gần như toàn bộ phần tăng đến từ chất lượng món (0,755 lên 0,850). Trên 59 ô món bị chuyển, LLM đúng 81,4% trong khi PhoBERT chỉ đúng 64,4%: đúng như kỳ vọng, các ô PhoBERT không chắc là các ô nó hay sai, và LLM sửa được một phần. Ba khía cạnh còn lại chỉ có 4–5 ô bị chuyển, nên tỷ lệ đúng ở đó (50%, 60%) là con số trên quá ít mẫu, chưa nói lên được LLM tốt hay kém ở các khía cạnh đó.
+
+Mức 81,4% thấp hơn mốc 85% nêu ở Lần 12, nhưng vẫn hơn hẳn PhoBERT trên cùng ô, nên chuyển sang LLM vẫn có lợi. Mốc 85% ở Lần 12 đặt ra khi chưa biết PhoBERT đúng bao nhiêu trên chính các ô này; so trực tiếp trên cùng ô là cách so công bằng hơn.
+
+Câu hỏi 0,80 hay 0,65: trong vùng [0,65; 0,80), LLM và PhoBERT đúng bằng nhau (79,3%). Phần lợi của LLM nằm ở các ô món dưới 0,65, nơi PhoBERT kém hơn nhiều. Hạ ngưỡng xuống 0,65 chỉ mất 0,003 macro-F1 trung bình (0,839 xuống 0,836), chênh lệch tương đương một hai ô trên 249 review, trong khi số review phải gọi LLM giảm từ 70 xuống 43 (ít hơn 39%). Đây là điều thấy trong số liệu; với 29 ô, kết luận "LLM không hơn PhoBERT trong vùng này" vẫn có thể đổi khi thêm dữ liệu.
+
+Lưu ý: số liệu tính trên val đã dùng để chọn mọi thứ trước đó, nên 0,839 là lạc quan. Cột 0,65 còn là xấp xỉ, vì các câu trả lời LLM được sinh khi prompt có hỏi cả món.
+
+### Điều chỉnh tiếp theo và lý do
+
+Đề xuất hạ ngưỡng chất lượng món xuống 0,65 theo tiêu chí đã đặt trước khi chạy: giữ 0,80 chỉ khi nó hơn 0,65 ít nhất 0,005 macro-F1 **và** LLM đúng hơn PhoBERT trong vùng [0,65; 0,80). Cả hai điều kiện đều không đạt (chênh 0,003, và hai bên bằng nhau 79,3%). Chờ nhóm xác nhận rồi mới sửa `src/hybrid_config.json`; sau đó cấu hình được chốt cho tuần 4, không chỉnh thêm.
+
+Chưa đổi prompt hay ngưỡng của ba khía cạnh kia: mỗi khía cạnh chỉ có 4–5 ô bị chuyển, quá ít để biết thay đổi có giúp không, và thử nhiều phiên bản prompt trên cùng val chỉ làm số liệu val lạc quan thêm.
+
+Cập nhật 2026-12-13: nhóm đã xác nhận ngưỡng chất lượng món 0,65. `src/hybrid_config.json` giờ là 0,50 / 0,50 / 0,65 / 0,50, prompt v1, model `gpt-5.6-luna`. Đây là cấu hình chốt cho đánh giá trên tập test ở tuần 4; từ đây không chỉnh ngưỡng, prompt hay model nữa.
+
+## Lần 16 · 2026-12-13 · Đánh giá cuối trên tập test (VLSP test và Google test)
+
+### Tại sao cần chạy lần này
+
+Mọi con số trước đây đều đo trên Google val và VLSP dev, hai tập đã dùng để chọn epoch, cấu hình, T, ngưỡng và cả ngưỡng 0,65 ở Lần 15, nên chúng lạc quan. Tập test chưa được đụng tới lần nào, nên điểm trên test mới cho biết hệ thống làm tốt đến đâu với review chưa từng thấy. Lần này cũng trả lời câu hỏi chính của đồ án: hệ thống kết hợp có đáng hơn dùng một mình PhoBERT hoặc một mình ChatGPT không.
+
+### Chạy như thế nào
+
+- Cấu hình được khoá trước khi chạy: commit có tag `v1.0`, `src/hybrid_config.json` với ngưỡng 0,50 / 0,50 / 0,65 / 0,50, prompt v1, model LLM `gpt-5.6-luna`. Chạy đúng một lần; sau khi thấy kết quả không chỉnh gì nữa. Nếu có lần gọi LLM lỗi mạng thì chỉ chạy lại để gọi bù đúng các ô đó (cache giữ các câu trả lời đã có), không đổi cấu hình.
+- Lệnh: `python src/evaluate_test.py --workers 4`.
+- Hai tập: VLSP test 500 review (`data/aspects/vlsp2018_test.csv`) và Google test 245 review của 5 quán chưa xuất hiện ở train hay val (`data/raw/google_split/google_test.csv`).
+- Bốn cấu hình:
+  1. PhoBERT chỉ học VLSP (`models/phobert-v-lr3e5-b16`).
+  2. PhoBERT học VLSP + Google (`models/phobert-vg-lr3e5-b16`).
+  3. ChatGPT xử lý toàn bộ: mỗi review một lần gọi, hỏi cả 4 khía cạnh, dùng nhãn ChatGPT trả về bất kể mức chắc chắn; ô không có nhãn hợp lệ tính là sai.
+  4. Hệ thống kết hợp: PhoBERT (cấu hình 2) giữ các ô đủ chắc, các ô dưới ngưỡng hỏi ChatGPT; ô "cần kiểm duyệt" chấm bằng nhãn PhoBERT.
+- PhoBERT đọc cột đã tách từ như lúc train. ChatGPT đọc văn bản gốc với Google, và cột `Review` đã làm sạch với VLSP (bộ VLSP trong repo không giữ bản gốc).
+- Chỉ số vận hành (t42): tỷ lệ ô chuyển ChatGPT, tỷ lệ ô cần kiểm duyệt, số token, độ trễ mỗi lần gọi (đo khi chạy 4 luồng song song nên có thể cao hơn khi một người dùng gọi lẻ), thời gian PhoBERT mỗi review trên CPU (chỉ tính model, không tính tách từ).
+- Khoảng 745 lần gọi cho cấu hình 3, cộng một phần cho cấu hình 4 (các review hỏi đủ 4 khía cạnh dùng chung câu trả lời).
+- Ghi chú: trong lúc viết script, một lệnh kiểm tra đã in số dòng, tên cột và phân bố nhãn của hai file test (không in văn bản, không tính điểm). Việc này không ảnh hưởng cấu hình, vì cấu hình đã chốt từ Lần 15 dựa trên val.
