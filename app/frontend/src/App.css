@@ -12,6 +12,7 @@ main {
 h1 {
   font-size: 22px;
 }
+input,
 textarea {
   width: 100%;
   box-sizing: border-box;
@@ -90,4 +91,21 @@ tr.review td {
 .item .text {
   white-space: pre-wrap;
   margin: 12px 0 0;
+}
+.restaurant {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+.restaurant-input {
+  margin-bottom: 8px;
+}
+.filter {
+  margin-bottom: 8px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
 }

@@ -17,6 +17,7 @@
 | 13  | 2026-12-13 | Vẽ hình hiệu chỉnh và đánh đổi sau khi cài matplotlib | Số liệu trùng Lần 12, có 2 hình trong reports/figures | Dùng hình cho báo cáo, không đổi cấu hình |
 | 14  | 2026-12-13 | Kiểm tra code dự đoán CPU trên Google val | Nhãn khớp notebook 100%, tách từ khớp 249/249, macro-F1 0,813 | Code dự đoán đáng tin, gắn LLM |
 | 15  | 2026-12-13 | Hệ thống kết hợp PhoBERT + LLM trên Google val | Macro-F1 0,839 (PhoBERT 0,813); món: LLM đúng 81% so với PhoBERT 64% trên ô chuyển | Chốt ngưỡng món 0,65 (kém 0,003, gọi LLM ít hơn 39%), khoá cấu hình cho test |
+| 16  | 2026-12-13 | Đánh giá cuối 4 cấu hình trên VLSP test và Google test (v1.0) | Google: ChatGPT toàn bộ 0,912, kết hợp 0,833, PhoBERT 0,822; VLSP: kết hợp 0,718 cao nhất | ChatGPT chính xác nhất trên review Google, kết hợp rẻ hơn khoảng 10 lần; không chỉnh theo test |
 
 ## Lần 1 · 2026-12-05 · Chuẩn bị review Google để gán nhãn
 
@@ -821,3 +822,66 @@ Mọi con số trước đây đều đo trên Google val và VLSP dev, hai tậ
 - Chỉ số vận hành (t42): tỷ lệ ô chuyển ChatGPT, tỷ lệ ô cần kiểm duyệt, số token, độ trễ mỗi lần gọi (đo khi chạy 4 luồng song song nên có thể cao hơn khi một người dùng gọi lẻ), thời gian PhoBERT mỗi review trên CPU (chỉ tính model, không tính tách từ).
 - Khoảng 745 lần gọi cho cấu hình 3, cộng một phần cho cấu hình 4 (các review hỏi đủ 4 khía cạnh dùng chung câu trả lời).
 - Ghi chú: trong lúc viết script, một lệnh kiểm tra đã in số dòng, tên cột và phân bố nhãn của hai file test (không in văn bản, không tính điểm). Việc này không ảnh hưởng cấu hình, vì cấu hình đã chốt từ Lần 15 dựa trên val.
+
+### Kết quả
+
+Chạy xong không lỗi: 842 lần gọi LLM (500 + 245 của cấu hình 3, cộng 97 lần riêng của cấu hình 4), không lần nào lỗi, không ô nào có nhãn không hợp lệ, không ô nào bị đánh "cần kiểm duyệt". Chạy trên commit `d789b1c` (tag `v1.0`), `src/` không có thay đổi chưa commit. Số liệu tổng hợp lưu ở `reports/test_results.json`; dự đoán từng ô (không có văn bản) ở `models/test_eval/predictions_{vlsp,google}.csv`.
+
+Macro-F1 trung bình 4 khía cạnh:
+
+| Cấu hình                 | VLSP test (500) | Google test (245) |
+| ------------------------ | --------------- | ----------------- |
+| 1. PhoBERT chỉ VLSP      | 0,712           | 0,751             |
+| 2. PhoBERT VLSP + Google | 0,690           | 0,822             |
+| 3. ChatGPT toàn bộ       | 0,692           | **0,912**         |
+| 4. Kết hợp               | **0,718**       | 0,833             |
+
+Từng khía cạnh, Google test:
+
+| Cấu hình                 | Không gian | Giá   | Chất lượng món | Phục vụ |
+| ------------------------ | ---------- | ----- | -------------- | ------- |
+| 1. PhoBERT chỉ VLSP      | 0,723      | 0,823 | 0,733          | 0,726   |
+| 2. PhoBERT VLSP + Google | 0,807      | 0,864 | 0,862          | 0,755   |
+| 3. ChatGPT toàn bộ       | 0,847      | 0,901 | 0,935          | 0,967   |
+| 4. Kết hợp               | 0,807      | 0,864 | 0,908          | 0,754   |
+
+Từng khía cạnh, VLSP test:
+
+| Cấu hình                 | Không gian | Giá   | Chất lượng món | Phục vụ |
+| ------------------------ | ---------- | ----- | -------------- | ------- |
+| 1. PhoBERT chỉ VLSP      | 0,727      | 0,788 | 0,588          | 0,747   |
+| 2. PhoBERT VLSP + Google | 0,712      | 0,757 | 0,556          | 0,734   |
+| 3. ChatGPT toàn bộ       | 0,706      | 0,801 | 0,578          | 0,685   |
+| 4. Kết hợp               | 0,717      | 0,770 | 0,633          | 0,751   |
+
+Chỉ số vận hành (t42). Độ trễ đo khi chạy 4 luồng song song; thời gian PhoBERT chỉ tính model trên CPU, không tính tách từ:
+
+| Chỉ số                              | Kết hợp, VLSP | ChatGPT toàn bộ, VLSP | Kết hợp, Google | ChatGPT toàn bộ, Google |
+| ----------------------------------- | ------------- | --------------------- | --------------- | ----------------------- |
+| Ô chuyển sang ChatGPT               | 4,0%          | 100%                  | 2,6%            | 100%                    |
+| Số lần gọi                          | 74 / 500 review | 500                 | 23 / 245 review | 245                     |
+| Token vào / ra trung bình mỗi review | 212 / 14     | 1.407 / 214           | 119 / 8         | 1.209 / 133             |
+| Độ trễ mỗi lần gọi, trung bình (p95) | 2,5 s (3,2 s) | 3,2 s (4,3 s)        | 2,4 s (2,8 s)   | 2,6 s (3,4 s)           |
+| Ô cần kiểm duyệt                    | 0%            | –                     | 0%              | –                       |
+
+PhoBERT trên CPU mất khoảng 120 ms mỗi review VLSP và 55–65 ms mỗi review Google (review Google ngắn hơn).
+
+### Hiểu kết quả này ra sao
+
+**Trên Google test, ChatGPT xử lý toàn bộ tốt nhất, hơn hệ thống kết hợp 0,079.** Đây là điều thấy rõ trong số liệu và đi ngược giả định ban đầu của đồ án, rằng ChatGPT chỉ cần cho các ô khó. Chênh lệch lớn nhất ở phục vụ (0,967 so với 0,754) và không gian (0,847 so với 0,807). Hệ thống kết hợp chỉ chuyển 2,6% số ô, nên gần như giữ nguyên điểm của PhoBERT ở ba khía cạnh ngưỡng 0,50; phần tăng duy nhất là chất lượng món (0,862 lên 0,908), khía cạnh có ngưỡng cao hơn. Lý do: PhoBERT thường sai mà vẫn rất chắc. Ví dụ thấy trong lúc thử demo: câu mỉa mai "phục vụ nhanh đến mức tô bún chưa kịp nguội đã bị dọn mất" được PhoBERT gán tích cực với độ tin cậy trên ngưỡng, nên không bao giờ được chuyển sang ChatGPT. Ngưỡng chỉ cứu được những ô PhoBERT tự biết mình không chắc.
+
+**Trên VLSP test, kết quả ngược lại:** ChatGPT toàn bộ chỉ 0,692, thấp hơn cả PhoBERT chỉ VLSP (0,712), và hệ thống kết hợp cao nhất (0,718). Phỏng đoán: nhãn VLSP theo quy ước riêng của bộ dữ liệu (12 khía cạnh chi tiết, gộp lại thành 4 bằng quy tắc của nhóm) và có nhiễu (đã ghi trong các lần trước), nên ChatGPT đọc theo nghĩa thông thường sẽ lệch quy ước; còn PhoBERT học thẳng từ nhãn VLSP nên khớp quy ước hơn. Cách kiểm tra: lấy các ô ChatGPT và nhãn VLSP khác nhau, đọc lại xem bên nào hợp hướng dẫn gán nhãn của nhóm hơn (phân tích lỗi t43).
+
+**PhoBERT VLSP + Google kém PhoBERT chỉ VLSP trên VLSP test** (0,690 so với 0,712), trong khi trên VLSP dev hai bản gần như ngang nhau (Lần 11: 0,752 so với 0,744). Thêm review Google giúp mạnh trên Google (+0,071) nhưng làm giảm nhẹ trên VLSP test. Chưa rõ nguyên nhân; có thể do chọn epoch theo Google val. Chênh 0,02 trên 500 review với một seed chưa đủ để kết luận chắc.
+
+**Chi phí:** hệ thống kết hợp tốn khoảng 10 lần ít token hơn ChatGPT toàn bộ (119 so với 1.209 token vào mỗi review Google), và chỉ khoảng 1 trong 10 review phải chờ gọi mạng 2–3 giây; phần còn lại trả lời trong khoảng 0,1 giây trên CPU. Đó là lợi thế thật của hệ thống kết hợp, nhưng phải đánh đổi khoảng 0,08 macro-F1 trên review Google.
+
+**Một thiếu sót trong cách làm:** ở Lần 15 chỉ so hệ thống kết hợp với PhoBERT, chưa đo ChatGPT toàn bộ trên Google val. Nếu đo ở bước đó thì đã thấy ChatGPT mạnh hơn và có thể chọn ngưỡng cao hơn hoặc đổi thiết kế ngay trên val. Giờ đã thấy kết quả test nên không được chỉnh cấu hình theo test nữa; số liệu trên là kết quả cuối của cấu hình v1.0.
+
+### Điều chỉnh tiếp theo và lý do
+
+Không chỉnh cấu hình: kết quả test là kết quả cuối. Các việc còn lại:
+
+- Phân tích lỗi (t43) trên Google test: nhóm các ô hệ thống kết hợp sai theo loại (mỉa mai, phủ định, so sánh, nhầm "không đề cập" với "trung tính", nhãn có thể sai), và xem riêng các ô PhoBERT sai mà vẫn chắc ở phục vụ.
+- Trên VLSP: so các ô ChatGPT và nhãn VLSP khác nhau để kiểm tra phỏng đoán về quy ước nhãn.
+- Hướng cải tiến nên nêu trong báo cáo, kèm lý do, không thực hiện trên test hiện tại: (1) đo ChatGPT toàn bộ trên val rồi chọn lại ngưỡng theo tiêu chí chi phí và độ chính xác; (2) ngưỡng riêng cao hơn cho phục vụ, khía cạnh PhoBERT kém nhất trên Google; (3) nếu chi phí không phải ràng buộc chính thì ChatGPT toàn bộ là lựa chọn chính xác nhất cho review Google Maps.

@@ -10,7 +10,7 @@ data/        raw/ (dữ liệu gốc), clean/ (đã xử lý), labeled/ (tự g�
 models/      PhoBERT, VnCoreNLP và checkpoint
 notebooks/   notebook khám phá dữ liệu
 reports/     hình, bảng kết quả
-scripts/     run_demo.py (chạy demo một lệnh, Windows và macOS)
+scripts/     run_demo.py (chạy demo một lệnh, Windows và macOS), build_seed.py (dựng seed.sql)
 src/         script Python
 tests/       unittest (python -m unittest tests.test_core)
 ```
@@ -182,6 +182,21 @@ diện rồi chỉ chạy backend, mở http://127.0.0.1:8080 (backend phục v�
 
 Chạy tay thay cho script: `python app/backend/main.py`, rồi trong `app/frontend` chạy
 `npm install` và `npm run dev` (hoặc `npm run build` và mở http://127.0.0.1:8080).
+
+Dùng giao diện: nhập **tên nhà hàng** (bắt buộc, 1 đến 100 ký tự, có gợi ý từ các tên đã có) và
+review rồi bấm "Phân tích". Hai tab "Gần đây" và "Cần kiểm duyệt" hiện tên nhà hàng của từng
+review, chia trang 10 review (nút Trước/Sau, "Trang x/y"). Ô "Lọc theo tên nhà hàng" lọc các
+review có tên **chứa** chuỗi đã gõ, không phân biệt hoa thường, kể cả chữ có dấu (gõ "bún" khớp
+"Quán BÚN Bò"); lọc chạy sau khi ngừng gõ khoảng 0,3 giây hoặc khi nhấn Enter. Đổi tab hay bộ
+lọc thì về trang 1; phân tích review mới cũng về trang 1. API tương ứng:
+`GET /api/results` và `GET /api/review-queue` nhận `page` (từ 1), `page_size` (mặc định 10, tối
+đa 100), `restaurant`, trả `{items, total, page, page_size}`; `POST /api/analyze` nhận
+`{restaurant, text}`; `GET /api/restaurants` trả `[{name, count}]`.
+
+`data/db/seed.sql` có 24 review demo của 5 nhà hàng hư cấu, do người viết tay; nhãn do hệ thống
+sinh ra. Dựng lại bằng `.venv/Scripts/python.exe scripts/build_seed.py` (ghi đè seed.sql, gọi
+LLM thật cho ô dưới ngưỡng, cần `.env`). Seed bản cũ chưa có cột `restaurant` vẫn nạp được, các
+review cũ mang tên "Chưa rõ".
 
 DB nằm trong bộ nhớ, nạp từ `data/db/seed.sql` khi khởi động. Nút "Xuất seed.sql" ghi **đè**
 file đó bằng toàn bộ DB hiện tại, bỏ các review trùng review Google (cần có

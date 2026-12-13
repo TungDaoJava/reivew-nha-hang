@@ -63,24 +63,61 @@ function AspectTable({ aspects }) {
   )
 }
 
+const PAGE_SIZE = 10
+
 export default function App() {
+  const [restaurant, setRestaurant] = useState('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('recent')
-  const [rows, setRows] = useState([])
+  const [search, setSearch] = useState('') // ô gõ lọc
+  const [filter, setFilter] = useState('') // giá trị đã gửi lên backend
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState({ items: [], total: 0 })
+  const [names, setNames] = useState([])
   const [exported, setExported] = useState('')
 
-  const loadRows = (which = tab) =>
-    api(which === 'recent' ? '/api/results' : '/api/review-queue')
-      .then(setRows)
+  // stale() báo phản hồi này đã bị lần tải mới hơn thay thế
+  const loadRows = (stale = () => false) => {
+    const q = new URLSearchParams({ page, page_size: PAGE_SIZE, restaurant: filter })
+    return api(`${tab === 'recent' ? '/api/results' : '/api/review-queue'}?${q}`)
+      .then((d) => stale() || setData(d))
+      .catch((e) => stale() || setError(e.message))
+  }
+  const loadNames = () =>
+    api('/api/restaurants')
+      .then((r) => setNames(r.map((x) => x.name)))
       .catch((e) => setError(e.message))
 
   useEffect(() => {
     setError('')
-    loadRows(tab)
-  }, [tab])
+    let stale = false
+    loadRows(() => stale)
+    return () => {
+      stale = true
+    }
+  }, [tab, filter, page])
+
+  useEffect(() => {
+    loadNames()
+  }, [])
+
+  // gửi bộ lọc sau khi ngừng gõ 300 ms; Enter gửi ngay
+  const applyFilter = (value) => {
+    setFilter(value.trim())
+    setPage(1)
+  }
+  useEffect(() => {
+    const t = setTimeout(() => applyFilter(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const changeTab = (t) => {
+    setTab(t)
+    setPage(1)
+  }
 
   const analyze = async () => {
     setBusy(true)
@@ -90,10 +127,12 @@ export default function App() {
         await api('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ restaurant, text }),
         }),
       )
-      await loadRows()
+      loadNames()
+      if (page === 1) await loadRows()
+      else setPage(1)
     } catch (e) {
       setError(e.message)
     }
@@ -113,9 +152,24 @@ export default function App() {
     }
   }
 
+  const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+
   return (
     <main>
       <h1>Phân tích review nhà hàng</h1>
+      <input
+        className="restaurant-input"
+        list="restaurant-names"
+        value={restaurant}
+        onChange={(e) => setRestaurant(e.target.value)}
+        placeholder="Tên nhà hàng"
+        maxLength={100}
+      />
+      <datalist id="restaurant-names">
+        {names.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -123,7 +177,7 @@ export default function App() {
         rows={5}
         maxLength={5000}
       />
-      <button onClick={analyze} disabled={busy || !text.trim()}>
+      <button onClick={analyze} disabled={busy || !text.trim() || !restaurant.trim()}>
         {busy ? 'Đang phân tích...' : 'Phân tích'}
       </button>
       {error && <p className="error">{error}</p>}
@@ -131,24 +185,53 @@ export default function App() {
       {result && <AspectTable aspects={result.aspects} />}
 
       <div className="tabs">
-        <button className={tab === 'recent' ? 'active' : ''} onClick={() => setTab('recent')}>
+        <button className={tab === 'recent' ? 'active' : ''} onClick={() => changeTab('recent')}>
           Gần đây
         </button>
-        <button className={tab === 'review' ? 'active' : ''} onClick={() => setTab('review')}>
+        <button className={tab === 'review' ? 'active' : ''} onClick={() => changeTab('review')}>
           Cần kiểm duyệt
         </button>
         <button className="export" onClick={exportSeed}>
           Xuất seed.sql
         </button>
       </div>
+      <input
+        className="filter"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && applyFilter(search)}
+        placeholder="Lọc theo tên nhà hàng"
+      />
       {exported && <p className="note">{exported}</p>}
-      {rows.length === 0 && !error && <p className="note">Chưa có review nào.</p>}
-      {rows.map((r) => (
+      {data.items.length === 0 && !error && (
+        <p className="note">
+          {filter
+            ? 'Không có review nào khớp bộ lọc.'
+            : tab === 'review'
+              ? 'Không có review nào cần kiểm duyệt.'
+              : 'Chưa có review nào.'}
+        </p>
+      )}
+      {data.items.map((r) => (
         <section key={r.id} className="item">
+          <h3 className="restaurant">{r.restaurant}</h3>
           <p className="text">{r.text}</p>
           <AspectTable aspects={r.aspects} />
         </section>
       ))}
+      {data.total > 0 && (
+        <div className="pager">
+          <button onClick={() => setPage(page - 1)} disabled={page <= 1}>
+            Trước
+          </button>
+          <span>
+            Trang {page}/{pages}
+          </span>
+          <button onClick={() => setPage(page + 1)} disabled={page >= pages}>
+            Sau
+          </button>
+        </div>
+      )}
     </main>
   )
 }

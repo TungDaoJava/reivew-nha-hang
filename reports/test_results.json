@@ -1,0 +1,190 @@
+{
+  "macro_f1": {
+    "vlsp": {
+      "phobert_v": 0.7122960397899933,
+      "phobert_vg": 0.689659084807114,
+      "llm_all": 0.6923984847965043,
+      "hybrid": 0.7176564104954545
+    },
+    "google": {
+      "phobert_v": 0.7510169316826731,
+      "phobert_vg": 0.8216614782327482,
+      "llm_all": 0.9122497086498533,
+      "hybrid": 0.8333170079039759
+    }
+  },
+  "macro_f1_by_aspect": {
+    "vlsp": {
+      "phobert_v": {
+        "khong_gian": 0.7269920493520714,
+        "gia": 0.7875999355355565,
+        "chat_luong_mon": 0.5880212009244268,
+        "phuc_vu": 0.7465709733479187
+      },
+      "phobert_vg": {
+        "khong_gian": 0.7119797620665628,
+        "gia": 0.7569932649771698,
+        "chat_luong_mon": 0.5557110562606367,
+        "phuc_vu": 0.733952255924087
+      },
+      "llm_all": {
+        "khong_gian": 0.7059476968189206,
+        "gia": 0.8011469289443821,
+        "chat_luong_mon": 0.5776006957911686,
+        "phuc_vu": 0.6848986176315464
+      },
+      "hybrid": {
+        "khong_gian": 0.7173806660319264,
+        "gia": 0.7695388478264951,
+        "chat_luong_mon": 0.6331306990881459,
+        "phuc_vu": 0.7505754290352504
+      }
+    },
+    "google": {
+      "phobert_v": {
+        "khong_gian": 0.7230139070574373,
+        "gia": 0.8225784632034632,
+        "chat_luong_mon": 0.7325348627980207,
+        "phuc_vu": 0.7259404936717713
+      },
+      "phobert_vg": {
+        "khong_gian": 0.8068848371252374,
+        "gia": 0.8637133777583216,
+        "chat_luong_mon": 0.8615438121510246,
+        "phuc_vu": 0.7545038858964088
+      },
+      "llm_all": {
+        "khong_gian": 0.8468988175647504,
+        "gia": 0.900566921243613,
+        "chat_luong_mon": 0.9347007673807833,
+        "phuc_vu": 0.9668323284102667
+      },
+      "hybrid": {
+        "khong_gian": 0.8068848371252374,
+        "gia": 0.8637133777583216,
+        "chat_luong_mon": 0.9082674080356965,
+        "phuc_vu": 0.7544024086966483
+      }
+    }
+  },
+  "ops": {
+    "vlsp": {
+      "llm_all": {
+        "calls": 500,
+        "calls_per_review": 1.0,
+        "failed_calls": 0,
+        "prompt_tokens": 703500,
+        "completion_tokens": 106841,
+        "prompt_tokens_per_review": 1407.0,
+        "completion_tokens_per_review": 213.682,
+        "prompt_tokens_per_call": 1407.0,
+        "completion_tokens_per_call": 213.682,
+        "latency_ms_mean": 3176.862,
+        "latency_ms_p95": 4303.599999999999
+      },
+      "hybrid": {
+        "calls": 74,
+        "calls_per_review": 0.148,
+        "failed_calls": 0,
+        "prompt_tokens": 105771,
+        "completion_tokens": 7072,
+        "prompt_tokens_per_review": 211.542,
+        "completion_tokens_per_review": 14.144,
+        "prompt_tokens_per_call": 1429.337837837838,
+        "completion_tokens_per_call": 95.56756756756756,
+        "latency_ms_mean": 2489.7567567567567,
+        "latency_ms_p95": 3177.8499999999995,
+        "cells": 2000,
+        "cells_to_llm": 79,
+        "cells_llm_used": 79,
+        "cells_review": 0,
+        "review_reasons": {}
+      },
+      "phobert_ms_per_review": {
+        "phobert_v": 123.97488300013356,
+        "phobert_vg": 121.15697279991582
+      }
+    },
+    "google": {
+      "llm_all": {
+        "calls": 245,
+        "calls_per_review": 1.0,
+        "failed_calls": 0,
+        "prompt_tokens": 296159,
+        "completion_tokens": 32615,
+        "prompt_tokens_per_review": 1208.812244897959,
+        "completion_tokens_per_review": 133.12244897959184,
+        "prompt_tokens_per_call": 1208.812244897959,
+        "completion_tokens_per_call": 133.12244897959184,
+        "latency_ms_mean": 2555.1183673469386,
+        "latency_ms_p95": 3437.5999999999995
+      },
+      "hybrid": {
+        "calls": 23,
+        "calls_per_review": 0.09387755102040816,
+        "failed_calls": 0,
+        "prompt_tokens": 29087,
+        "completion_tokens": 1950,
+        "prompt_tokens_per_review": 118.72244897959183,
+        "completion_tokens_per_review": 7.959183673469388,
+        "prompt_tokens_per_call": 1264.6521739130435,
+        "completion_tokens_per_call": 84.78260869565217,
+        "latency_ms_mean": 2406.8695652173915,
+        "latency_ms_p95": 2798.8,
+        "cells": 980,
+        "cells_to_llm": 25,
+        "cells_llm_used": 25,
+        "cells_review": 0,
+        "review_reasons": {}
+      },
+      "phobert_ms_per_review": {
+        "phobert_v": 53.008091836996684,
+        "phobert_vg": 63.75113265275271
+      }
+    }
+  },
+  "invalid_cells": {
+    "vlsp": {
+      "llm_all": {},
+      "llm_all_n": 0
+    },
+    "google": {
+      "llm_all": {},
+      "llm_all_n": 0
+    }
+  },
+  "meta": {
+    "time": "2026-12-13T07:08:39+00:00",
+    "git_commit": "d789b1cd8ea57ff8cbd9bc4c4c90249b8f9e9f68",
+    "src_dirty": false,
+    "prompt_version": "v1",
+    "llm_model": "gpt-5.6-luna",
+    "hybrid_config": {
+      "checkpoint": "models/phobert-vg-lr3e5-b16",
+      "temperature": {
+        "khong_gian": 0.8166142224770099,
+        "gia": 0.7230945837119485,
+        "chat_luong_mon": 0.8428441249204865,
+        "phuc_vu": 0.7927030432875812
+      },
+      "thresholds": {
+        "khong_gian": 0.5,
+        "gia": 0.5,
+        "chat_luong_mon": 0.65,
+        "phuc_vu": 0.5
+      },
+      "prompt_version": "v1",
+      "llm_model": "gpt-5.6-luna",
+      "note": "Chốt sau Lần 15 (2026-12-13) trên Google val: món 0,65 kém 0,80 chỉ 0,003 macro-F1 nhưng gọi LLM ít hơn 39%. Không chỉnh thêm trước khi chạy test."
+    },
+    "workers": 4,
+    "price_usd_per_million": {
+      "in": null,
+      "out": null
+    },
+    "n_reviews": {
+      "vlsp": 500,
+      "google": 245
+    }
+  }
+}

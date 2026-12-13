@@ -7,6 +7,7 @@ Không nạp model, không gọi mạng. Chạy từ thư mục gốc của repo
 import os
 import sys
 import tempfile
+import unicodedata
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -174,10 +175,14 @@ class DbRoundTripTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             seed = Path(d) / "db" / "seed.sql"
             conn = backend.open_db(seed)  # chưa có seed: DB rỗng
-            self.assertEqual(backend.list_results(conn), [])
-            backend.insert_result(conn, "Quán ngon, giá ổn", self.cells(1, "phobert"))
-            backend.insert_result(conn, "Review trùng Google", self.cells(3, "review"))
-            self.assertEqual(len(backend.list_results(conn, only_review=True)), 1)
+            self.assertEqual(backend.list_results(conn)["items"], [])
+            backend.insert_result(
+                conn, "Quán A", "Quán ngon, giá ổn", self.cells(1, "phobert")
+            )
+            backend.insert_result(
+                conn, "Quán B", "Review trùng Google", self.cells(3, "review")
+            )
+            self.assertEqual(backend.list_results(conn, only_review=True)["total"], 1)
 
             skip = {dup_key(clean_text("review  TRÙNG google"))}
             out = backend.export_sql(conn, seed, skip)
@@ -185,13 +190,95 @@ class DbRoundTripTest(unittest.TestCase):
             self.assertFalse(seed.with_suffix(".tmp").exists())
 
             again = backend.open_db(seed)
-            rows = backend.list_results(again)
+            rows = backend.list_results(again)["items"]
             self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0], backend.list_results(conn)[1])
+            self.assertEqual(rows[0], backend.list_results(conn)["items"][1])
+            self.assertEqual(rows[0]["restaurant"], "Quán A")
             self.assertEqual(rows[0]["text"], "Quán ngon, giá ổn")
             self.assertEqual(rows[0]["aspects"]["gia"]["label"], "tich_cuc")
             self.assertEqual(rows[0]["aspects"]["gia"]["confidence"], 0.75)
             self.assertFalse(rows[0]["needs_review"])
+
+    def test_pagination(self):
+        conn = backend.open_db(Path("no_such_seed.sql"))
+        for i in range(25):
+            backend.insert_result(conn, "Quán", f"review {i}", self.cells(1, "phobert"))
+        p1 = backend.list_results(conn)
+        self.assertEqual((p1["total"], p1["page"], p1["page_size"]), (25, 1, 10))
+        self.assertEqual(p1["items"][0]["text"], "review 24")  # mới nhất trước
+        p3 = backend.list_results(conn, page=3)
+        self.assertEqual(
+            [r["text"] for r in p3["items"]], [f"review {i}" for i in (4, 3, 2, 1, 0)]
+        )
+        self.assertEqual(backend.list_results(conn, page=4)["items"], [])
+        self.assertEqual(len(backend.list_results(conn, 1, 100)["items"]), 25)
+
+    def test_filter_restaurant(self):
+        conn = backend.open_db(Path("no_such_seed.sql"))
+        names = ["Quán BÚN Bò", "Đồi Sim 100%", "Ốc Bờ_Kè", "Cà Phê"]
+        for n in names:
+            backend.insert_result(conn, n, "review " + n, self.cells(1, "phobert"))
+        backend.insert_result(conn, "Quán BÚN Bò", "cần duyệt", self.cells(2, "review"))
+
+        def found(q, **kw):
+            res = backend.list_results(conn, restaurant=q, **kw)
+            return sorted({r["restaurant"] for r in res["items"]}), res["total"]
+
+        # không phân biệt hoa thường, kể cả chữ có dấu
+        self.assertEqual(found("bún"), (["Quán BÚN Bò"], 2))
+        self.assertEqual(found("ỐC bờ"), (["Ốc Bờ_Kè"], 1))
+        self.assertEqual(found("đồi"), (["Đồi Sim 100%"], 1))
+        self.assertEqual(found("  bún  "), (["Quán BÚN Bò"], 2))  # trim
+        self.assertEqual(found("quán bún bò", only_review=True), (["Quán BÚN Bò"], 1))
+        # % và _ là ký tự thường, không phải ký tự đại diện
+        self.assertEqual(found("%"), (["Đồi Sim 100%"], 1))
+        self.assertEqual(found("0%"), (["Đồi Sim 100%"], 1))
+        self.assertEqual(found("_"), (["Ốc Bờ_Kè"], 1))
+        self.assertEqual(found("b_k"), ([], 0))
+        self.assertEqual(found("\\"), ([], 0))
+        self.assertEqual(found("không có"), ([], 0))
+        self.assertEqual(found(""), (sorted(names), 5))  # rỗng: không lọc
+        self.assertEqual(
+            backend.list_restaurants(conn)[0], {"name": "Cà Phê", "count": 1}
+        )
+
+    def test_filter_and_store_unicode_forms(self):
+        conn = backend.open_db(Path("no_such_seed.sql"))
+        nfd = unicodedata.normalize("NFD", "Quán Bún Bò")
+        nfc = unicodedata.normalize("NFC", "Quán Bún Bò")
+        self.assertNotEqual(nfd, nfc)
+        backend.insert_result(conn, nfd, "a", self.cells(1, "phobert"))
+        backend.insert_result(conn, nfc, "b", self.cells(1, "phobert"))
+        # tên NFD được lưu dạng NFC, nên không tách thành hai nhà hàng
+        self.assertEqual(backend.list_restaurants(conn), [{"name": nfc, "count": 2}])
+        for q in (nfd, "BÚN", unicodedata.normalize("NFD", "bún")):
+            self.assertEqual(backend.list_results(conn, restaurant=q)["total"], 2)
+
+    def test_old_seed_without_restaurant(self):
+        with tempfile.TemporaryDirectory() as d:
+            seed = Path(d) / "seed.sql"
+            seed.write_text(
+                "CREATE TABLE results (id INTEGER PRIMARY KEY, text TEXT NOT NULL, "
+                + ", ".join(f"{a}_label INTEGER" for a in ASPECTS)
+                + ", "
+                + ", ".join(f"{a}_conf REAL" for a in ASPECTS)
+                + ", "
+                + ", ".join(f"{a}_source TEXT" for a in ASPECTS)
+                + ", created_at TEXT NOT NULL);\n"
+                + "INSERT INTO results VALUES (1, 'cũ', 1,1,1,1, .9,.9,.9,.9, "
+                + "'phobert','phobert','phobert','phobert', 'x');\n",
+                encoding="utf-8",
+            )
+            conn = backend.open_db(seed)
+            self.assertEqual(
+                backend.list_results(conn)["items"][0]["restaurant"], "Chưa rõ"
+            )
+            out = Path(d) / "new.sql"
+            backend.export_sql(
+                conn, out, set()
+            )  # cột restaurant nằm cuối vẫn xuất đúng
+            row = backend.list_results(backend.open_db(out))["items"][0]
+            self.assertEqual((row["restaurant"], row["text"]), ("Chưa rõ", "cũ"))
 
 
 class LoadEnvTest(unittest.TestCase):

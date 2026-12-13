@@ -5,9 +5,10 @@ DB hiện tại ra file đó. Khi xuất, review trùng với review Google tron
 (review Google không được đưa lên git). Cấu hình LLM lấy từ .env (xem .env.example).
 
 Endpoint:
-    POST /api/analyze      {"text": "..."} -> phân tích, lưu và trả về kết quả
-    GET  /api/results      ?limit=50 -> các kết quả gần đây
-    GET  /api/review-queue ?limit=50 -> các kết quả có ô cần kiểm duyệt
+    POST /api/analyze      {"restaurant": "...", "text": "..."} -> phân tích, lưu và trả về kết quả
+    GET  /api/results      ?page=1&page_size=10&restaurant=... (tên chứa chuỗi) -> {items, total, page, page_size}
+    GET  /api/review-queue cùng tham số, chỉ các kết quả có ô cần kiểm duyệt
+    GET  /api/restaurants  -> [{name, count}]
     POST /api/export       ghi data/db/seed.sql
 Nếu có app/frontend/dist (npm run build) thì phục vụ luôn giao diện ở "/".
 
@@ -20,14 +21,16 @@ import logging
 import os
 import sqlite3
 import sys
+import unicodedata
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Annotated
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -45,6 +48,7 @@ DIST_DIR = ROOT / "app" / "frontend" / "dist"
 SCHEMA = f"""
 CREATE TABLE results (
     id INTEGER PRIMARY KEY,
+    restaurant TEXT NOT NULL,
     text TEXT NOT NULL,
     {", ".join(f"{a}_label INTEGER" for a in ASPECTS)},
     {", ".join(f"{a}_conf REAL" for a in ASPECTS)},
@@ -53,29 +57,45 @@ CREATE TABLE results (
 );
 """
 INSERT_COLUMNS = (
-    ["text"]
+    ["restaurant", "text"]
     + [f"{a}_{k}" for k in ("label", "conf", "source") for a in ASPECTS]
     + ["created_at"]
 )
 log = logging.getLogger("backend")
 
 
+def nfc(s: str) -> str:
+    """Chữ có dấu gõ kiểu tổ hợp (NFD) và dựng sẵn (NFC) phải coi là một."""
+    return unicodedata.normalize("NFC", s)
+
+
 def open_db(seed_path=SEED_PATH) -> sqlite3.Connection:
     """DB trong bộ nhớ; có file seed thì nạp, không thì tạo bảng rỗng."""
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    # LIKE của SQLite chỉ bỏ qua hoa thường với ASCII, nên tự hạ chữ thường để so tiếng Việt có dấu
+    conn.create_function(
+        "lower_vi", 1, lambda s: nfc(s).lower() if s else s, deterministic=True
+    )
     seed_path = Path(seed_path)
     if seed_path.is_file():
         conn.executescript(seed_path.read_text(encoding="utf-8"))
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(results)")]
+        if "restaurant" not in cols:  # seed.sql bản cũ chưa có tên nhà hàng
+            conn.execute(
+                "ALTER TABLE results ADD COLUMN restaurant TEXT NOT NULL DEFAULT 'Chưa rõ'"
+            )
     else:
         conn.executescript(SCHEMA)
     return conn
 
 
-def insert_result(conn: sqlite3.Connection, text: str, cells: dict) -> int:
+def insert_result(
+    conn: sqlite3.Connection, restaurant: str, text: str, cells: dict
+) -> int:
     """Lưu một review cùng kết quả 4 khía cạnh (cells như hybrid.combine trả về), trả về id."""
     values = (
-        [text]
+        [nfc(restaurant), text]
         + [cells[a]["label"] for a in ASPECTS]
         + [cells[a]["confidence"] for a in ASPECTS]
         + [cells[a]["source"] for a in ASPECTS]
@@ -100,6 +120,7 @@ def row_to_dict(row: sqlite3.Row) -> dict:
     }
     return {
         "id": row["id"],
+        "restaurant": row["restaurant"],
         "text": row["text"],
         "created_at": row["created_at"],
         "needs_review": any(v["source"] == "review" for v in aspects.values()),
@@ -107,16 +128,40 @@ def row_to_dict(row: sqlite3.Row) -> dict:
     }
 
 
-def list_results(conn: sqlite3.Connection, limit=50, only_review=False) -> list[dict]:
-    where = (
-        " WHERE " + " OR ".join(f"{a}_source = 'review'" for a in ASPECTS)
-        if only_review
-        else ""
-    )
+def list_results(
+    conn: sqlite3.Connection, page=1, page_size=10, only_review=False, restaurant=None
+) -> dict:
+    """Một trang kết quả (mới nhất trước), page tính từ 1; total là số dòng thỏa bộ lọc."""
+    conds, args = [], []
+    if only_review:
+        conds.append("(" + " OR ".join(f"{a}_source = 'review'" for a in ASPECTS) + ")")
+    if (
+        restaurant and restaurant.strip()
+    ):  # tên chứa chuỗi này, không phân biệt hoa thường
+        needle = nfc(restaurant.strip()).lower()
+        for ch in ("\\", "%", "_"):
+            needle = needle.replace(ch, "\\" + ch)
+        conds.append("lower_vi(restaurant) LIKE '%' || ? || '%' ESCAPE '\\'")
+        args.append(needle)
+    where = " WHERE " + " AND ".join(conds) if conds else ""
+    total = conn.execute(f"SELECT COUNT(*) FROM results{where}", args).fetchone()[0]
     rows = conn.execute(
-        f"SELECT * FROM results{where} ORDER BY id DESC LIMIT ?", (limit,)
+        f"SELECT * FROM results{where} ORDER BY id DESC LIMIT ? OFFSET ?",
+        [*args, page_size, (page - 1) * page_size],
     ).fetchall()
-    return [row_to_dict(r) for r in rows]
+    return {
+        "items": [row_to_dict(r) for r in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+def list_restaurants(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        "SELECT restaurant, COUNT(*) AS n FROM results GROUP BY restaurant ORDER BY restaurant"
+    )
+    return [{"name": r["restaurant"], "count": r["n"]} for r in rows]
 
 
 def google_keys(directory=GOOGLE_DIR) -> tuple[set, bool]:
@@ -139,12 +184,16 @@ def export_sql(conn, path, skip_keys, checked=True) -> dict:
     tmp = sqlite3.connect(":memory:")
     tmp.executescript(SCHEMA)
     written = skipped = 0
-    for row in conn.execute("SELECT * FROM results ORDER BY id"):
+    cols = [
+        "id"
+    ] + INSERT_COLUMNS  # theo tên cột, vì seed cũ có thể xếp cột khác thứ tự
+    for row in conn.execute(f"SELECT {', '.join(cols)} FROM results ORDER BY id"):
         if dup_key(clean_text(row["text"])) in skip_keys:
             skipped += 1
             continue
         tmp.execute(
-            f"INSERT INTO results VALUES ({', '.join('?' * len(row))})", tuple(row)
+            f"INSERT INTO results ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+            tuple(row),
         )
         written += 1
     tmp.commit()
@@ -196,6 +245,9 @@ app = FastAPI(title="ABSA review nhà hàng", lifespan=lifespan)
 
 
 class AnalyzeIn(BaseModel):
+    restaurant: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
     text: str = Field(min_length=1, max_length=5000)
 
 
@@ -206,7 +258,7 @@ async def analyze(body: AnalyzeIn, request: Request):
     if not clean_text(text):
         raise HTTPException(400, "Review rỗng sau khi làm sạch")
     result = hybrid.analyze(text, st.predictor, st.config)
-    result_id = insert_result(st.conn, text, result["aspects"])
+    result_id = insert_result(st.conn, body.restaurant, text, result["aspects"])
     row = st.conn.execute("SELECT * FROM results WHERE id = ?", (result_id,)).fetchone()
     out = row_to_dict(row)
     for a, cell in result[
@@ -220,13 +272,30 @@ async def analyze(body: AnalyzeIn, request: Request):
 
 
 @app.get("/api/results")
-async def results(request: Request, limit: int = Query(50, ge=1, le=500)):
-    return list_results(request.app.state.conn, limit)
+async def results(
+    request: Request,
+    page: int = Query(1, ge=1, le=1_000_000),
+    page_size: int = Query(10, ge=1, le=100),
+    restaurant: str | None = None,
+):
+    return list_results(request.app.state.conn, page, page_size, restaurant=restaurant)
 
 
 @app.get("/api/review-queue")
-async def review_queue(request: Request, limit: int = Query(50, ge=1, le=500)):
-    return list_results(request.app.state.conn, limit, only_review=True)
+async def review_queue(
+    request: Request,
+    page: int = Query(1, ge=1, le=1_000_000),
+    page_size: int = Query(10, ge=1, le=100),
+    restaurant: str | None = None,
+):
+    return list_results(
+        request.app.state.conn, page, page_size, only_review=True, restaurant=restaurant
+    )
+
+
+@app.get("/api/restaurants")
+async def restaurants(request: Request):
+    return list_restaurants(request.app.state.conn)
 
 
 @app.post("/api/export")
