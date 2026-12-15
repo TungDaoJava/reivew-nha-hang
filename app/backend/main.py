@@ -9,6 +9,9 @@ Endpoint:
     GET  /api/results      ?page=1&page_size=10&restaurant=... (tên chứa chuỗi) -> {items, total, page, page_size}
     GET  /api/review-queue cùng tham số, chỉ các kết quả có ô cần kiểm duyệt
     GET  /api/restaurants  -> [{name, count}]
+    PATCH /api/results/{id} {"aspect": "gia", "label": 1} -> người kiểm duyệt gán nhãn (0 đến 3) cho
+                           một ô đang có source "review"; ô đó đổi thành source "nguoi_duyet"
+                           (404 không có id, 400 sai khía cạnh hoặc nhãn, 409 ô không còn cần duyệt)
     POST /api/export       ghi data/db/seed.sql
 Nếu có app/frontend/dist (npm run build) thì phục vụ luôn giao diện ở "/".
 
@@ -25,7 +28,7 @@ import unicodedata
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -44,7 +47,8 @@ SEED_PATH = ROOT / "data" / "db" / "seed.sql"
 GOOGLE_DIR = ROOT / "data" / "raw" / "google_review"
 DIST_DIR = ROOT / "app" / "frontend" / "dist"
 
-# conf luôn là xác suất PhoBERT; source là phobert, llm hoặc review (review: label là gợi ý PhoBERT)
+# conf luôn là xác suất PhoBERT; source là phobert, llm, review (label là gợi ý PhoBERT, chờ kiểm
+# duyệt) hoặc nguoi_duyet (label do người kiểm duyệt gán, conf giữ giá trị cũ)
 SCHEMA = f"""
 CREATE TABLE results (
     id INTEGER PRIMARY KEY,
@@ -155,6 +159,43 @@ def list_results(
         "page": page,
         "page_size": page_size,
     }
+
+
+def review_cell(conn: sqlite3.Connection, result_id: int, aspect, label) -> dict:
+    """Người kiểm duyệt gán nhãn cho ô đang chờ duyệt, trả về dòng đã cập nhật.
+
+    Lỗi báo bằng HTTPException: 404 không có id, 400 sai khía cạnh hoặc nhãn, 409 ô không phải "review".
+    conf giữ nguyên (vẫn là xác suất PhoBERT cũ).
+    """
+    row = conn.execute("SELECT * FROM results WHERE id = ?", (result_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Không có kết quả với id {result_id}")
+    if not isinstance(aspect, str) or aspect not in ASPECTS:
+        raise HTTPException(400, f"Khía cạnh phải là một trong {', '.join(ASPECTS)}")
+    # bool là con của int trong Python nên loại riêng; 1.0 hay "1" cũng không nhận
+    if (
+        isinstance(label, bool)
+        or not isinstance(label, int)
+        or not 0 <= label < len(LABEL_CODES)
+    ):
+        raise HTTPException(
+            400, f"Nhãn phải là số nguyên từ 0 đến {len(LABEL_CODES) - 1}"
+        )
+    # điều kiện source nằm ngay trong UPDATE để không ghi đè nhãn máy đã chắc
+    cur = conn.execute(
+        f"UPDATE results SET {aspect}_label = ?, {aspect}_source = 'nguoi_duyet' "
+        f"WHERE id = ? AND {aspect}_source = 'review'",
+        (label, result_id),
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(
+            409,
+            f"Ô {aspect} đang có nguồn '{row[f'{aspect}_source']}', chỉ sửa được ô 'review'",
+        )
+    return row_to_dict(
+        conn.execute("SELECT * FROM results WHERE id = ?", (result_id,)).fetchone()
+    )
 
 
 def list_restaurants(conn: sqlite3.Connection) -> list[dict]:
@@ -269,6 +310,17 @@ async def analyze(body: AnalyzeIn, request: Request):
         out["aspects"][a]["llm_confidence"] = cell["llm_confidence"]
     out["llm"] = result["llm"]
     return out
+
+
+class ReviewIn(BaseModel):
+    # kiểu Any để sai kiểu hay thiếu trường cũng báo 400 (review_cell kiểm tra), không phải 422
+    aspect: Any = None
+    label: Any = None
+
+
+@app.patch("/api/results/{result_id}")
+async def review_result(result_id: int, body: ReviewIn, request: Request):
+    return review_cell(request.app.state.conn, result_id, body.aspect, body.label)
 
 
 @app.get("/api/results")

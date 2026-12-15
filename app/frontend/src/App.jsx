@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const ASPECTS = [
   ['khong_gian', 'Không gian'],
@@ -12,7 +12,13 @@ const LABELS = {
   trung_tinh: 'Trung tính',
   tieu_cuc: 'Tiêu cực',
 }
-const SOURCES = { phobert: 'PhoBERT', llm: 'LLM', review: 'Cần kiểm duyệt' }
+const LABEL_KEYS = Object.keys(LABELS) // vị trí trong mảng = mã nhãn 0 đến 3, trùng LABEL_CODES ở src/llm.py
+const SOURCES = {
+  phobert: 'PhoBERT',
+  llm: 'LLM',
+  review: 'Cần kiểm duyệt',
+  nguoi_duyet: 'Người duyệt',
+}
 const BACKEND_DOWN =
   'Chưa kết nối được backend. Hãy chạy "python app/backend/main.py" và đợi model nạp xong (10-20 giây).'
 
@@ -32,7 +38,34 @@ async function api(path, options) {
   return body
 }
 
-function AspectTable({ aspects }) {
+// Ô chờ duyệt ở tab "Cần kiểm duyệt": chọn nhãn (mặc định là gợi ý của PhoBERT) rồi bấm Lưu
+function ReviewCell({ cell, onSave }) {
+  const [code, setCode] = useState(LABEL_KEYS.indexOf(cell.label))
+  const [saving, setSaving] = useState(false)
+  const save = async () => {
+    setSaving(true)
+    await onSave(code)
+    setSaving(false)
+  }
+  return (
+    <div className="review-edit">
+      <span>Gợi ý: {LABELS[cell.label]}</span>
+      <select value={code} onChange={(e) => setCode(Number(e.target.value))} disabled={saving}>
+        {LABEL_KEYS.map((k, i) => (
+          <option key={k} value={i}>
+            {LABELS[k]}
+          </option>
+        ))}
+      </select>
+      <button onClick={save} disabled={saving}>
+        {saving ? 'Đang lưu...' : 'Lưu'}
+      </button>
+    </div>
+  )
+}
+
+// onReview(aspect, code) chỉ truyền ở tab "Cần kiểm duyệt"; không có thì ô chờ duyệt chỉ hiện chữ
+function AspectTable({ aspects, onReview }) {
   return (
     <table className="aspects">
       <thead>
@@ -51,7 +84,13 @@ function AspectTable({ aspects }) {
             <tr key={key} className={review ? 'review' : ''}>
               <td>{name}</td>
               <td className={review ? '' : `label ${a.label}`}>
-                {review ? `Cần kiểm duyệt (gợi ý: ${LABELS[a.label]})` : LABELS[a.label]}
+                {review && onReview ? (
+                  <ReviewCell cell={a} onSave={(code) => onReview(key, code)} />
+                ) : review ? (
+                  `Cần kiểm duyệt (gợi ý: ${LABELS[a.label]})`
+                ) : (
+                  LABELS[a.label]
+                )}
               </td>
               <td>{SOURCES[a.source]}</td>
               <td>{a.source === 'phobert' ? `${Math.round(a.confidence * 100)}%` : '—'}</td>
@@ -69,7 +108,6 @@ export default function App() {
   const [restaurant, setRestaurant] = useState('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('recent')
   const [search, setSearch] = useState('') // ô gõ lọc
@@ -78,6 +116,8 @@ export default function App() {
   const [data, setData] = useState({ items: [], total: 0 })
   const [names, setNames] = useState([])
   const [exported, setExported] = useState('')
+  // chế độ xem đang hiển thị (tab, trang, bộ lọc), để biết phản hồi của reviewCell có còn khớp không
+  const viewRef = useRef('')
 
   // stale() báo phản hồi này đã bị lần tải mới hơn thay thế
   const loadRows = (stale = () => false) => {
@@ -92,6 +132,7 @@ export default function App() {
       .catch((e) => setError(e.message))
 
   useEffect(() => {
+    viewRef.current = JSON.stringify([tab, page, filter])
     setError('')
     let stale = false
     loadRows(() => stale)
@@ -123,13 +164,15 @@ export default function App() {
     setBusy(true)
     setError('')
     try {
-      setResult(
-        await api('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ restaurant, text }),
-        }),
-      )
+      await api('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurant, text }),
+      })
+      // thành công thì xoá form để nhập review kế tiếp; lỗi thì giữ nguyên những gì đã gõ.
+      // Ô nào đã bị gõ tiếp trong lúc chờ thì giữ lại, không xoá chữ chưa được gửi.
+      setRestaurant((cur) => (cur === restaurant ? '' : cur))
+      setText((cur) => (cur === text ? '' : cur))
       loadNames()
       if (page === 1) await loadRows()
       else setPage(1)
@@ -137,6 +180,34 @@ export default function App() {
       setError(e.message)
     }
     setBusy(false)
+  }
+
+  // gán nhãn cho một ô chờ duyệt; lỗi thì báo lên đầu trang, ô vẫn giữ trong hàng đợi
+  const reviewCell = async (id, aspect, label) => {
+    setError('')
+    // như loadRows: stale() báo tab, trang hoặc bộ lọc đã đổi từ lúc bấm Lưu thì bỏ phản hồi
+    const view = JSON.stringify([tab, page, filter])
+    const stale = () => viewRef.current !== view
+    try {
+      await api(`/api/results/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aspect, label }),
+      })
+    } catch (e) {
+      setError(e.message)
+      return
+    }
+    try {
+      const q = new URLSearchParams({ page, page_size: PAGE_SIZE, restaurant: filter })
+      const d = await api(`/api/review-queue?${q}`)
+      if (stale()) return
+      // duyệt hết review cuối của trang thì lùi một trang
+      if (d.items.length === 0 && page > 1) setPage(page - 1)
+      else setData(d)
+    } catch (e) {
+      stale() || setError(e.message)
+    }
   }
 
   const exportSeed = async () => {
@@ -177,12 +248,20 @@ export default function App() {
         rows={5}
         maxLength={5000}
       />
-      <button onClick={analyze} disabled={busy || !text.trim() || !restaurant.trim()}>
-        {busy ? 'Đang phân tích...' : 'Phân tích'}
-      </button>
+      <div className="analyze-row">
+        <button onClick={analyze} disabled={busy || !text.trim() || !restaurant.trim()}>
+          {busy ? 'Đang phân tích...' : 'Phân tích'}
+        </button>
+        <span className="status" role="status" aria-live="polite">
+          {busy && (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              <span className="sr-only">Đang phân tích review</span>
+            </>
+          )}
+        </span>
+      </div>
       {error && <p className="error">{error}</p>}
-
-      {result && <AspectTable aspects={result.aspects} />}
 
       <div className="tabs">
         <button className={tab === 'recent' ? 'active' : ''} onClick={() => changeTab('recent')}>
@@ -216,7 +295,10 @@ export default function App() {
         <section key={r.id} className="item">
           <h3 className="restaurant">{r.restaurant}</h3>
           <p className="text">{r.text}</p>
-          <AspectTable aspects={r.aspects} />
+          <AspectTable
+            aspects={r.aspects}
+            onReview={tab === 'review' ? (aspect, label) => reviewCell(r.id, aspect, label) : null}
+          />
         </section>
       ))}
       {data.total > 0 && (
