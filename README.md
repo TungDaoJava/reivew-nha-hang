@@ -15,8 +15,8 @@ src/         script Python
 tests/       unittest (python -m unittest tests.test_core)
 ```
 
-`data/raw/` và `models/` không đưa lên git. `models/` và dữ liệu VLSP trong `data/raw/` mỗi
-máy tự tải bằng script ở bước 4. Riêng `data/raw/google_review/` (review Google Maps, repo
+`data/raw/` và `models/` không đưa lên git. `models/` tải từ Google Drive, dữ liệu VLSP trong
+`data/raw/` tải bằng script, đều ở bước 4. Riêng `data/raw/google_review/` (review Google Maps, repo
 public nên không đưa lên) không có script tải: phải chép riêng từ người giữ dữ liệu vào thư
 mục này trước khi chạy bước 6.
 
@@ -62,33 +62,47 @@ Sau đó cài phần còn lại:
 python -m pip install -r requirements.txt
 ```
 
-### 4. Tải dữ liệu và model
+### 4. Tải model
+
+Model lấy từ Google Drive, gói trong một file zip (525 MB, giải nén khoảng 570 MB):
+
+1. Tải `absa-nhom7-models.zip` tại
+   https://drive.google.com/drive/folders/16LVFbKfI3K0Pis-WwF6UoHeyjIV3b-RT
+   và đặt vào thư mục gốc của repo.
+2. Giải nén ngay tại thư mục gốc. Lệnh này chạy được trên cả Windows 10 trở lên và macOS:
+
+```sh
+tar -xf absa-nhom7-models.zip
+```
+
+Xong phải có đủ hai thư mục:
+
+```
+models/phobert-vg-lr3e5-b16/   PhoBERT đã train (VLSP + Google): best.pt, config.json, calibration.json, tokenizer
+models/vncorenlp/              bộ tách từ VnCoreNLP
+```
+
+Sau đó xoá file zip. Chỉ chạy demo thì bỏ qua bước 5 đến 9, chuyển thẳng tới "Chạy demo".
+
+#### Chỉ cần khi train hoặc đánh giá lại
 
 ```bat
 python src/download_data.py
-python src/download_model.py
 ```
 
-Dữ liệu vào `data/raw/`, bộ tách từ VnCoreNLP vào `models/vncorenlp/`. Nếu tải lỗi giữa
-chừng, chạy lại lệnh là tải tiếp. Checkpoint đã train không
-tải bằng script này: train trên Colab bằng `notebooks/train_phobert.ipynb`, hoặc tải từ
-Hugging Face (xem "Tải checkpoint").
+Lệnh trên tải dữ liệu VLSP vào `data/raw/`. Train trên Colab bằng `notebooks/train_phobert.ipynb`;
+notebook tự tải model gốc `vinai/phobert-base-v2` từ Hugging Face, nên cần tài khoản đã được cấp
+quyền vào repo đó. Không cần chạy `src/download_model.py`: script này tải `vinai/phobert-base`
+(bản 1, không dùng để train) và VnCoreNLP (đã có trong file zip).
 
-#### Tải checkpoint từ Hugging Face
-
-Hai repo là private: cần được chủ repo cấp quyền, rồi đăng nhập một lần bằng `hf auth login`
-(dán token đọc tạo ở https://huggingface.co/settings/tokens).
+`src/evaluate_test.py` cần thêm model chỉ train VLSP, không có trong file zip. Repo Hugging Face của
+model này là private: cần được chủ repo cấp quyền và đăng nhập bằng `hf auth login`.
 
 ```sh
-hf download TungDN-PTIT/absa-nhom7-phobert-vg --local-dir models/phobert-vg-lr3e5-b16
 hf download TungDN-PTIT/absa-nhom7-phobert-v --local-dir models/phobert-v-lr3e5-b16
 ```
 
-- `absa-nhom7-phobert-vg` (VLSP + Google, có `calibration.json`) là model chính của demo.
-- `absa-nhom7-phobert-v` (chỉ VLSP) chỉ cần khi chạy `src/evaluate_test.py`.
-
-Lệnh `hf` đi kèm huggingface_hub trong `requirements.txt`. Nếu máy báo không có lệnh `hf`, nâng
-cấp huggingface_hub (`pip install -U huggingface_hub`).
+Nếu máy báo không có lệnh `hf`, nâng cấp huggingface_hub (`pip install -U huggingface_hub`).
 
 ### 5. Làm sạch dữ liệu
 
@@ -156,8 +170,8 @@ in macro-F1 và chỉ số vận hành (ô chuyển LLM, ô cần kiểm duyệt
 ## Chạy demo
 
 Cần: Python 3.10 trở lên với môi trường ảo `.venv` đã cài `requirements.txt` và torch (bước 2
-và 3), Java 8 trở lên, Node 18 trở lên, `models/vncorenlp/` (bước 4) và checkpoint
-`models/phobert-vg-lr3e5-b16/` (có `best.pt`, `config.json`, `calibration.json`, tokenizer).
+và 3), Java 8 trở lên, Node 22.12 trở lên (hoặc 20.19+), `models/vncorenlp/` và
+`models/phobert-vg-lr3e5-b16/` (đều có trong file zip ở bước 4).
 
 Tạo môi trường ảo trên macOS (Windows xem bước 2 và 3):
 

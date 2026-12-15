@@ -127,7 +127,9 @@ def main() -> None:
     if not java_ok:
         missing.insert(0, "java")
     if missing:
-        fail(f"không thấy {', '.join(missing)} trên PATH (cần Java và Node 18 trở lên)")
+        fail(
+            f"không thấy {', '.join(missing)} trên PATH (cần Java 8 trở lên và Node 22.12 trở lên, hoặc 20.19+)"
+        )
     ports = [BACKEND_PORT] if args.build else [BACKEND_PORT, FRONT_PORT]
     busy = [p for p in ports if port_busy(p)]
     if busy:

@@ -24,6 +24,7 @@ build/
 .vscode/
 ### Python / ML ###
 models/
+absa-nhom7-models.zip
 data/raw/*
 !data/raw/.gitkeep
 __pycache__/
