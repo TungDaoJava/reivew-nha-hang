@@ -1,7 +1,7 @@
 """Tạo bảng gán nhãn từ review Google Maps: data/raw/google_review -> data/raw/google_to_label.csv.
 
 Mỗi file CSV trong data/raw/google_review/ là một nhà hàng. Các bước: đọc và gắn restaurant_id
-theo tên file, tạo review_id ẩn danh (bỏ author và id gốc), bỏ review rỗng, bỏ review gần như
+theo tên file, tạo review_id ẩn danh (bỏ id gốc), bỏ review rỗng, bỏ review gần như
 không có dấu tiếng Việt, bỏ trùng lặp. Việc lọc rỗng và trùng dùng clean_text và dup_key của
 src/clean_data.py; văn bản đưa ra file vẫn là nguyên văn (text_raw). Không tách từ VnCoreNLP.
 
@@ -171,7 +171,7 @@ def check_label_file() -> None:
 
 
 def build_label_table(df: pd.DataFrame) -> pd.DataFrame:
-    """Xáo cố định, 20% dòng đầu gan_thu=1. Có id quán nhưng không có số sao hay ngày."""
+    """Xáo cố định, 20% dòng đầu gan_thu=1. Có id quán nhưng không có số sao."""
     out = df[["review_id", "restaurant_id", "text_raw"]].sample(
         frac=1, random_state=SEED
     )

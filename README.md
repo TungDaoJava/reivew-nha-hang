@@ -123,7 +123,7 @@ python src/clean_google.py
 ```
 
 Đọc `data/raw/google_review/*.csv` (mỗi file là một nhà hàng, `restaurant_id` lấy từ
-tên file), bỏ tên người viết, bỏ review rỗng (xét bằng `clean_text` của `clean_data.py`),
+tên file; chỉ cần cột `id` và `text`), bỏ review rỗng (xét bằng `clean_text` của `clean_data.py`),
 review gần như không có dấu tiếng Việt và review trùng. Ghi
 `data/raw/google_to_label.csv` (bảng gán nhãn có `restaurant_id`, không có số sao, bốn cột
 nhãn để trống, 20% dòng đầu có `gan_thu=1`). File này không đưa lên git
