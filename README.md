@@ -11,7 +11,9 @@ models/      PhoBERT, VnCoreNLP và checkpoint
 notebooks/   notebook khám phá dữ liệu
 reports/     hình, bảng kết quả
 scripts/     run_demo.py (chạy demo một lệnh, Windows và macOS), build_seed.py (dựng seed.sql)
-src/         script Python
+src/         script Python, chia theo chức năng: data_prep/ (tải, làm sạch, chia dữ liệu),
+             model/ (predict, calibrate), llm_hybrid/ (LLM, hệ thống kết hợp, hybrid_config.json),
+             evaluation/ (đánh giá val, test), reports/ (sinh TUNING.html)
 tests/       unittest (python -m unittest tests.test_core)
 ```
 
@@ -87,15 +89,15 @@ Sau đó xoá file zip. Chỉ chạy demo thì bỏ qua bước 5 đến 9, chuy
 #### Chỉ cần khi train hoặc đánh giá lại
 
 ```bat
-python src/download_data.py
+python src/data_prep/download_data.py
 ```
 
 Lệnh trên tải dữ liệu VLSP vào `data/raw/`. Train trên Colab bằng `notebooks/train_phobert.ipynb`;
 notebook tự tải model gốc `vinai/phobert-base-v2` từ Hugging Face, nên cần tài khoản đã được cấp
-quyền vào repo đó. Không cần chạy `src/download_model.py`: script này tải `vinai/phobert-base`
+quyền vào repo đó. Không cần chạy `src/data_prep/download_model.py`: script này tải `vinai/phobert-base`
 (bản 1, không dùng để train) và VnCoreNLP (đã có trong file zip).
 
-`src/evaluate_test.py` cần thêm model chỉ train VLSP, không có trong file zip. Repo Hugging Face của
+`src/evaluation/evaluate_test.py` cần thêm model chỉ train VLSP, không có trong file zip. Repo Hugging Face của
 model này là private: cần được chủ repo cấp quyền và đăng nhập bằng `hf auth login`.
 
 ```sh
@@ -107,7 +109,7 @@ Nếu máy báo không có lệnh `hf`, nâng cấp huggingface_hub (`pip instal
 ### 5. Làm sạch dữ liệu
 
 ```bat
-python src/clean_data.py
+python src/data_prep/clean_data.py
 ```
 
 Đọc `data/raw/`, ghi `data/clean/vlsp2018_{train,dev,test}.csv` gồm cột `Review`
@@ -119,7 +121,7 @@ review train trùng với dev/test. Chạy lại bao nhiêu lần cũng được
 ### 6. Làm sạch review Google Maps
 
 ```bat
-python src/clean_google.py
+python src/data_prep/clean_google.py
 ```
 
 Đọc `data/raw/google_review/*.csv` (mỗi file là một nhà hàng, `restaurant_id` lấy từ
@@ -132,7 +134,7 @@ vì là review Google. Script dừng nếu `google_to_label.csv` đã có ô nh�
 ### 7. Xuất nhật ký tuning ra HTML
 
 ```bat
-python src/build_tuning_html.py
+python src/reports/build_tuning_html.py
 ```
 
 Đọc `reports/TUNING.md`, ghi `reports/TUNING.html` (một file độc lập, mở thẳng bằng trình duyệt).
@@ -140,10 +142,10 @@ python src/build_tuning_html.py
 ### 8. Đánh giá hệ thống kết hợp PhoBERT + LLM
 
 ```bat
-python src/evaluate_hybrid.py
+python src/evaluation/evaluate_hybrid.py
 ```
 
-Khía cạnh nào PhoBERT chưa chắc (xác suất dưới ngưỡng trong `src/hybrid_config.json`) thì hỏi LLM.
+Khía cạnh nào PhoBERT chưa chắc (xác suất dưới ngưỡng trong `src/llm_hybrid/hybrid_config.json`) thì hỏi LLM.
 Script chấm macro-F1 của PhoBERT và của hệ thống kết hợp trên tập val Google
 (`data/raw/google_split/google_val.csv`), kèm số lần gọi, token và độ trễ, ghi
 `models/<run>/hybrid_val.json`. Cần Java, `.env` có `LLM_API_KEY` (xem "Chạy demo"), và tốn
@@ -154,10 +156,10 @@ khi chốt số liệu cuối.
 ### 9. Đánh giá cuối trên tập test
 
 ```bat
-python src/evaluate_test.py
+python src/evaluation/evaluate_test.py
 ```
 
-**Chỉ chạy một lần**, sau khi đã chốt cấu hình (`src/hybrid_config.json`, prompt, checkpoint).
+**Chỉ chạy một lần**, sau khi đã chốt cấu hình (`src/llm_hybrid/hybrid_config.json`, prompt, checkpoint).
 So 4 cấu hình (PhoBERT chỉ VLSP, PhoBERT VLSP+Google, LLM xử lý toàn bộ, hệ thống kết hợp) trên
 test VLSP (`data/aspects/vlsp2018_test.csv`) và test Google (`data/raw/google_split/google_test.csv`),
 in macro-F1 và chỉ số vận hành (ô chuyển LLM, ô cần kiểm duyệt, token, độ trễ). Cần `.env` có
@@ -236,8 +238,8 @@ commit.
 Bộ `visolex/VLSP2018-ABSA-Restaurant` có 12 cột `Entity#Attribute`, mỗi ô là
 0 = không nhắc tới, 1 = tích cực, 2 = tiêu cực, 3 = trung tính.
 Đồ án dùng 0 = không có, 1 = tích cực, 2 = trung tính, 3 = tiêu cực, nên lúc
-xử lý sang `data/clean/` cần **đổi 2 ↔ 3**; `src/clean_data.py` đã làm việc
+xử lý sang `data/clean/` cần **đổi 2 ↔ 3**; `src/data_prep/clean_data.py` đã làm việc
 này (file trong `data/clean/` dùng quy ước của đồ án).
 
-PhoBERT cần câu đã **tách từ** (vd `phục_vụ`, `đồ_ăn`); `src/clean_data.py`
+PhoBERT cần câu đã **tách từ** (vd `phục_vụ`, `đồ_ăn`); `src/data_prep/clean_data.py`
 dùng VnCoreNLP để tách và lưu vào cột `Review_segmented`.

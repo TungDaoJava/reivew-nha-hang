@@ -31,7 +31,7 @@ Cần matplotlib để vẽ hình (numpy, torch, scikit-learn dùng chung với 
 thì script vẫn tính, ghi calibration.json và in bảng, chỉ bỏ qua 2 hình kèm cảnh báo.
 
 Chạy từ thư mục gốc của repo:
-    python src/calibrate.py --run models/<run_name>
+    python src/model/calibrate.py --run models/<run_name>
 
 Lưu ý: T và ngưỡng được chọn trên chính tập val dùng để chọn checkpoint, nên các điểm số trên val
 là lạc quan. Đánh giá thật phải làm trên test, dùng T và ngưỡng đã chọn ở đây.
@@ -49,7 +49,7 @@ from sklearn.metrics import f1_score
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FIG_DIR = ROOT / "reports" / "figures"
 
 ASPECTS = ["khong_gian", "gia", "chat_luong_mon", "phuc_vu"]

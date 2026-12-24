@@ -8,7 +8,7 @@ sentencepiece
 py_vncorenlp>=0.1.4
 emoji==2.16.*
 markdown>=3.5
-matplotlib>=3.7  # hình cho báo cáo (src/calibrate.py)
+matplotlib>=3.7  # hình cho báo cáo (src/model/calibrate.py)
 fastapi>=0.115  # backend demo (app/backend)
 uvicorn>=0.30
 # torch: cài riêng theo hướng dẫn README (bản CPU hoặc GPU)

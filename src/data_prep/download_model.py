@@ -1,9 +1,10 @@
 """Tải PhoBERT (vinai/phobert-base) và bộ tách từ VnCoreNLP về models/.
 
 Chạy từ thư mục gốc của repo:
-    python src/download_model.py              # phobert-base (mặc định)
-    python src/download_model.py --large      # phobert-large (nặng hơn ~1.4 GB)
+    python src/data_prep/download_model.py              # phobert-base (mặc định)
+    python src/data_prep/download_model.py --large     # phobert-large (nặng hơn ~1.4 GB)
 """
+
 import argparse
 import sys
 import urllib.request
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from huggingface_hub import snapshot_download
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 VNCORENLP_URL = "https://raw.githubusercontent.com/vncorenlp/VnCoreNLP/master/"
 # chỉ lấy phần tách từ, bỏ POS/NER/parser cho nhẹ
@@ -54,7 +55,14 @@ def main() -> None:
         repo_id=repo_id,
         local_dir=out,
         # chỉ lấy bản PyTorch + tokenizer, bỏ bản TensorFlow/Flax cho nhẹ
-        allow_patterns=["*.json", "*.txt", "*.bin", "*.safetensors", "bpe.codes", "vocab.txt"],
+        allow_patterns=[
+            "*.json",
+            "*.txt",
+            "*.bin",
+            "*.safetensors",
+            "bpe.codes",
+            "vocab.txt",
+        ],
     )
 
     vncorenlp_dir = download_vncorenlp()
@@ -62,6 +70,7 @@ def main() -> None:
     # Kiểm tra nhanh: tách từ bằng VnCoreNLP rồi đưa qua PhoBERT
     import py_vncorenlp
     from transformers import AutoModel, AutoTokenizer
+
     tok = AutoTokenizer.from_pretrained(out)
     model = AutoModel.from_pretrained(out)
     segmenter = py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=str(vncorenlp_dir))

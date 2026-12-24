@@ -12,7 +12,7 @@ const LABELS = {
   trung_tinh: 'Trung tính',
   tieu_cuc: 'Tiêu cực',
 }
-const LABEL_KEYS = Object.keys(LABELS) // vị trí trong mảng = mã nhãn 0 đến 3, trùng LABEL_CODES ở src/llm.py
+const LABEL_KEYS = Object.keys(LABELS) // vị trí trong mảng = mã nhãn 0 đến 3, trùng LABEL_CODES ở src/llm_hybrid/llm.py
 const SOURCES = {
   phobert: 'PhoBERT',
   llm: 'LLM',

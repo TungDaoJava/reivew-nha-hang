@@ -13,9 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "app" / "backend"))
-import hybrid  # noqa: E402
-import llm  # noqa: E402
 import main as backend  # noqa: E402
+from llm_hybrid import hybrid, llm  # noqa: E402
 
 BUN = "Bún Bò Nhà Lá"
 NUONG = "Nướng Than Đồi Sim"
@@ -121,7 +120,7 @@ REVIEWS = [
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     llm.load_env()
-    from predict import Predictor  # nạp torch ở đây, không phải lúc import file
+    from model.predict import Predictor  # nạp torch ở đây, không phải lúc import file
 
     predictor = Predictor()
     predictor.predict("Khởi động")  # làm nóng: bật JVM tách từ

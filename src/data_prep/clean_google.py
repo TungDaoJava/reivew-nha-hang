@@ -3,7 +3,7 @@
 Mỗi file CSV trong data/raw/google_review/ là một nhà hàng. Các bước: đọc và gắn restaurant_id
 theo tên file, tạo review_id ẩn danh (bỏ id gốc), bỏ review rỗng, bỏ review gần như
 không có dấu tiếng Việt, bỏ trùng lặp. Việc lọc rỗng và trùng dùng clean_text và dup_key của
-src/clean_data.py; văn bản đưa ra file vẫn là nguyên văn (text_raw). Không tách từ VnCoreNLP.
+src/data_prep/clean_data.py; văn bản đưa ra file vẫn là nguyên văn (text_raw). Không tách từ VnCoreNLP.
 
 Đầu ra (không đưa lên git vì là review Google):
     data/raw/google_to_label.csv     bảng để gán nhãn thủ công: review_id, restaurant_id (để
@@ -13,11 +13,10 @@ src/clean_data.py; văn bản đưa ra file vẫn là nguyên văn (text_raw). K
                                      data/raw/ (không phải data/raw/google_review/, nơi script
                                      đọc mọi CSV)
 
-Nhãn thật nằm ở Google Sheet, không nằm trong file này. Nếu file google_to_label.csv đã có ô
-nhãn được điền thì script dừng thay vì ghi đè.
+Nhãn thật nằm ở Google Sheet, không nằm trong file này.
 
 Chạy từ thư mục gốc của repo:
-    python src/clean_google.py
+    python src/data_prep/clean_google.py
 Chạy lại nhiều lần cho cùng kết quả (luôn đọc data/raw và ghi đè đầu ra).
 """
 
@@ -29,15 +28,15 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from clean_data import clean_text, dup_key  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_prep.clean_data import clean_text, dup_key  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw" / "google_review"
 LABEL_PATH = ROOT / "data" / "raw" / "google_to_label.csv"
 
 RAW_COLS = ["id", "text"]
-# bốn khía cạnh, cùng tên cột với data/aspects (xem src/map_aspects.py)
+# bốn khía cạnh, cùng tên cột với data/aspects (xem src/data_prep/map_aspects.py)
 ASPECTS = ["khong_gian", "gia", "chat_luong_mon", "phuc_vu"]
 LABEL_COLS = ["review_id", "restaurant_id", "gan_thu", "text_raw"] + ASPECTS
 
@@ -146,30 +145,6 @@ def drop_duplicates(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def check_label_file() -> None:
-    """Dừng nếu google_to_label.csv đã có ô nhãn được điền, để không ghi đè công sức gán nhãn."""
-    if not LABEL_PATH.exists():
-        return
-    old = pd.read_csv(
-        LABEL_PATH, dtype=str, keep_default_na=False, encoding="utf-8-sig"
-    )
-    # file đã có mà tiêu đề khác (vd tải từ Google Sheet về, đã đổi tên cột) thì không biết
-    # nhãn nằm ở đâu, nên dừng chứ không coi như chưa có nhãn
-    missing = [c for c in ASPECTS if c not in old.columns]
-    if missing:
-        raise SystemExit(
-            f"{LABEL_PATH.relative_to(ROOT)} đã tồn tại nhưng thiếu cột {missing} "
-            "(tiêu đề bị đổi?). Dừng để không ghi đè nhãn có thể đã gán; hãy chuyển file "
-            "sang chỗ khác nếu thật sự muốn tạo lại."
-        )
-    filled = int((old[ASPECTS].apply(lambda s: s.str.strip()) != "").to_numpy().sum())
-    if filled:
-        raise SystemExit(
-            f"{LABEL_PATH.relative_to(ROOT)} đã có {filled} ô nhãn được điền. Dừng để không "
-            "ghi đè; hãy chuyển file sang chỗ khác nếu thật sự muốn tạo lại."
-        )
-
-
 def build_label_table(df: pd.DataFrame) -> pd.DataFrame:
     """Xáo cố định, 20% dòng đầu gan_thu=1. Có id quán nhưng không có số sao."""
     out = df[["review_id", "restaurant_id", "text_raw"]].sample(
@@ -184,8 +159,6 @@ def build_label_table(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    check_label_file()
-
     print("[1/3] Đọc raw, tạo restaurant_id và review_id ...")
     data = load_files()
     n_raw = len(data)

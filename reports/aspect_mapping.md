@@ -1,6 +1,6 @@
 # Ánh xạ 12 cột khía cạnh VLSP 2018 sang 4 khía cạnh
 
-Báo cáo này do `src/map_aspects.py` sinh ra từ `data/clean/`; kết quả nằm ở `data/aspects/`.
+Báo cáo này do `src/data_prep/map_aspects.py` sinh ra từ `data/clean/`; kết quả nằm ở `data/aspects/`.
 
 ## 1. Bảng ánh xạ
 

@@ -1,7 +1,7 @@
 """Đánh giá hệ thống kết hợp PhoBERT + LLM trên tập val Google (data/raw/google_split/google_val.csv).
 
 Chỉ đọc tập val, không bao giờ dùng test (đường dẫn file val cố định trong code). Ngưỡng và nhiệt độ
-lấy từ src/hybrid_config.json và models/<run>/calibration.json, không ghi lại vào config, không
+lấy từ src/llm_hybrid/hybrid_config.json và models/<run>/calibration.json, không ghi lại vào config, không
 đụng DB. Văn bản gốc gửi LLM lấy từ cột text_raw của data/raw/google_to_label.csv (nối theo
 review_id). Review Google không được ghi ra ngoài data/raw/ và models/.
 
@@ -19,7 +19,7 @@ Các bước:
     4. Ghi models/<run>/hybrid_val.json: tóm tắt và chi tiết từng ô đã hỏi LLM (không có văn bản).
 
 Chạy từ thư mục gốc của repo (cần Java, models/vncorenlp, LLM_API_KEY trong .env):
-    python src/evaluate_hybrid.py [--model-dir models/<run>] [--no-llm] [--cache đường_dẫn]
+    python src/evaluation/evaluate_hybrid.py [--model-dir models/<run>] [--no-llm] [--cache đường_dẫn]
 --no-llm: không gọi mạng, chỉ dùng cache (ô thiếu cache tính là cần kiểm duyệt).
 """
 
@@ -33,16 +33,15 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import precision_recall_fscore_support
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import hybrid  # noqa: E402
-import llm  # noqa: E402
-from hybrid import ASPECTS, EPS  # noqa: E402
-from predict import Predictor  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from llm_hybrid import hybrid, llm  # noqa: E402
+from llm_hybrid.hybrid import ASPECTS, EPS  # noqa: E402
+from model.predict import Predictor  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VAL_PATH = ROOT / "data" / "raw" / "google_split" / "google_val.csv"
 TEXT_PATH = ROOT / "data" / "raw" / "google_to_label.csv"
 N_VAL = 249

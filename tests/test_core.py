@@ -18,11 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "app" / "backend"))
 
-import evaluate_test as et  # noqa: E402
-import hybrid  # noqa: E402
-import llm  # noqa: E402
 import main as backend  # noqa: E402
-from clean_data import clean_text, dup_key  # noqa: E402
+from data_prep.clean_data import clean_text, dup_key  # noqa: E402
+from evaluation import evaluate_test as et  # noqa: E402
+from llm_hybrid import hybrid, llm  # noqa: E402
 
 THRESHOLDS = {"khong_gian": 0.5, "gia": 0.5, "chat_luong_mon": 0.8, "phuc_vu": 0.5}
 ASPECTS = llm.ASPECTS

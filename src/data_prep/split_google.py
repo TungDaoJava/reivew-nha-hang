@@ -3,14 +3,14 @@
 Đầu vào (trong data/raw/ nên không đưa lên git):
     data/raw/google_labeled/round1_final.csv   298 review gán thử, nhãn đã chốt
     data/raw/google_labeled/round2.csv         các review còn lại
-    data/raw/google_to_label.csv               bảng gốc từ src/clean_google.py, chỉ dùng để đối chiếu
+    data/raw/google_to_label.csv               bảng gốc từ src/data_prep/clean_google.py, chỉ dùng để đối chiếu
 Hai file nhãn cùng tiêu đề: Mã review, Mã quán, Nội dung review, Không gian, Giá, Chất lượng món,
 Phục vụ. Nhãn là chữ: Không đề cập, Tích cực, Trung tính, Tiêu cực.
 
 Các bước: ghép hai file, kiểm tra (đủ cột, mã review không trùng, tập mã review khớp đúng
 google_to_label.csv, mã quán và nội dung khớp bản gốc, nhãn hợp lệ), đổi nhãn sang mã số theo quy
 ước của dự án (0 không đề cập, 1 tích cực, 2 trung tính, 3 tiêu cực), làm sạch văn bản và tách từ
-VnCoreNLP bằng clean_text, segmenter, word_segment của src/clean_data.py (cùng cách xử lý với
+VnCoreNLP bằng clean_text, segmenter, word_segment của src/data_prep/clean_data.py (cùng cách xử lý với
 VLSP 2018), rồi chia theo nhà hàng bằng GroupShuffleSplit: review của một quán chỉ nằm ở một tập,
 để test không lẫn tên món hay cách viết của quán đã thấy lúc train. Bước 1 tách test với test_size
 0,15, bước 2 tách val từ phần còn lại với test_size 0,15/0,85. Tỉ lệ tính theo số quán và sklearn
@@ -23,10 +23,10 @@ theo số review chứ không đúng 70/15/15.
                                                         chat_luong_mon, phuc_vu
     data/raw/google_split/label_counts.csv              cột split, aspect, label, count (để vẽ EDA)
 
-Cần Java và models/vncorenlp (python src/download_model.py).
+Cần Java và models/vncorenlp (python src/data_prep/download_model.py).
 
 Chạy từ thư mục gốc của repo:
-    python src/split_google.py
+    python src/data_prep/split_google.py
 Chạy lại nhiều lần cho cùng kết quả (random_state cố định, luôn đọc data/raw và ghi đè đầu ra).
 """
 
@@ -36,10 +36,10 @@ from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from clean_data import clean_text, segmenter, word_segment  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_prep.clean_data import clean_text, segmenter, word_segment  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LABELED_DIR = ROOT / "data" / "raw" / "google_labeled"
 LABELED_FILES = [LABELED_DIR / "round1_final.csv", LABELED_DIR / "round2.csv"]
 SOURCE_PATH = ROOT / "data" / "raw" / "google_to_label.csv"

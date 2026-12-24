@@ -1,7 +1,7 @@
 """Hệ thống kết hợp: PhoBERT trả lời trước, khía cạnh nào PhoBERT chưa chắc thì hỏi LLM.
 
 Với mỗi khía cạnh, PhoBERT chắc khi xác suất lớn nhất (đã hiệu chỉnh) >= ngưỡng trong
-src/hybrid_config.json. Các khía cạnh còn lại gửi LLM trong một lần gọi duy nhất. Kết quả mỗi ô:
+src/llm_hybrid/hybrid_config.json. Các khía cạnh còn lại gửi LLM trong một lần gọi duy nhất. Kết quả mỗi ô:
     source "phobert"  giữ nhãn PhoBERT
     source "llm"      lấy nhãn LLM (confidence high hoặc medium)
     source "review"   cần người kiểm duyệt: LLM lỗi, trả sai hoặc không chắc (low); label là
@@ -18,12 +18,12 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from llm import ASPECTS, PROMPT_VERSION, ask_llm  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from llm_hybrid.llm import ASPECTS, PROMPT_VERSION, ask_llm  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = Path(__file__).resolve().parent / "hybrid_config.json"
-EPS = 1e-9  # như src/calibrate.py: xác suất >= ngưỡng - EPS vẫn tính là đạt
+EPS = 1e-9  # như src/model/calibrate.py: xác suất >= ngưỡng - EPS vẫn tính là đạt
 
 log = logging.getLogger("hybrid")
 

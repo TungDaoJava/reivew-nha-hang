@@ -1,6 +1,6 @@
 """Gộp 12 cột nhãn khía cạnh VLSP 2018 thành 4 khía cạnh lớn: data/clean -> data/aspects.
 
-LƯU Ý VỀ MÃ NHÃN: file trong data/clean (do src/clean_data.py sinh) ĐÃ đổi nhãn sang mã nhóm
+LƯU Ý VỀ MÃ NHÃN: file trong data/clean (do src/data_prep/clean_data.py sinh) ĐÃ đổi nhãn sang mã nhóm
 (0 = không đề cập, 1 = tích cực, 2 = trung tính, 3 = tiêu cực), ĐÃ làm sạch văn bản, đã bỏ
 trùng ở train và đã có cột Review_segmented. Vì vậy script này chỉ đọc từ data/clean và
 KHÔNG áp lại phép đổi nhãn 2 <-> 3 (SWAP) của clean_data.py: áp thêm lần nữa sẽ đổi ngược
@@ -11,7 +11,7 @@ khai báo ở ASPECT_MAP, IGNORED_COLUMNS và merge_labels bên dưới. Script 
 reports/aspect_mapping.md (số liệu do script tính, không gõ tay).
 
 Chạy từ thư mục gốc của repo:
-    python src/map_aspects.py
+    python src/data_prep/map_aspects.py
 Chạy lại nhiều lần cho cùng kết quả (luôn đọc data/clean và ghi đè đầu ra).
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CLEAN_DIR = ROOT / "data" / "clean"
 ASPECT_DIR = ROOT / "data" / "aspects"
 REPORT_PATH = ROOT / "reports" / "aspect_mapping.md"
@@ -89,7 +89,7 @@ def load_split(split: str) -> pd.DataFrame:
     path = CLEAN_DIR / f"vlsp2018_{split}.csv"
     if not path.exists():
         raise SystemExit(
-            f"[{split}] không thấy {path}. Hãy chạy src/clean_data.py trước."
+            f"[{split}] không thấy {path}. Hãy chạy src/data_prep/clean_data.py trước."
         )
     # keep_default_na=False: không biến chuỗi như "NA"/"" thành NaN, để ghi lại đúng nguyên văn
     df = pd.read_csv(path, encoding="utf-8-sig", keep_default_na=False)
@@ -133,7 +133,7 @@ def build_report(sizes: dict, counts: dict, mixed: dict) -> str:
     L = []
     L.append("# Ánh xạ 12 cột khía cạnh VLSP 2018 sang 4 khía cạnh\n")
     L.append(
-        "Báo cáo này do `src/map_aspects.py` sinh ra từ `data/clean/`; kết quả nằm ở "
+        "Báo cáo này do `src/data_prep/map_aspects.py` sinh ra từ `data/clean/`; kết quả nằm ở "
         "`data/aspects/`.\n"
     )
 

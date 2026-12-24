@@ -1,8 +1,9 @@
 """Tải bộ dữ liệu VLSP 2018 ABSA (Restaurant) từ Hugging Face về data/raw.
 
 Chạy từ thư mục gốc của repo:
-    python src/download_data.py
+    python src/data_prep/download_data.py
 """
+
 import sys
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import pandas as pd
 from huggingface_hub import snapshot_download
 
 REPO_ID = "visolex/VLSP2018-ABSA-Restaurant"
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw"
 HF_DIR = RAW_DIR / "vlsp2018_restaurant_hf"
 
@@ -34,9 +35,12 @@ def main() -> None:
     print(f"[1/3] Đang tải {REPO_ID} ...")
     snapshot_download(repo_id=REPO_ID, repo_type="dataset", local_dir=HF_DIR)
 
-    files = [p for p in HF_DIR.rglob("*")
-             if p.suffix in (".csv", ".parquet", ".json", ".jsonl")
-             and ".cache" not in p.parts]
+    files = [
+        p
+        for p in HF_DIR.rglob("*")
+        if p.suffix in (".csv", ".parquet", ".json", ".jsonl")
+        and ".cache" not in p.parts
+    ]
     if not files:
         raise SystemExit(f"Không thấy file dữ liệu trong {HF_DIR}")
     print("[2/3] Các file đã tải:")

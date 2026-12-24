@@ -1,15 +1,15 @@
 """Dự đoán 4 khía cạnh của một review bằng PhoBERT đã train (models/<run>/best.pt).
 
 Mỗi review ra xác suất [4 khía cạnh, 4 nhãn], đã chia logits cho nhiệt độ T của từng khía cạnh
-(models/<run>/calibration.json, do src/calibrate.py tạo). Thứ tự khía cạnh: khong_gian, gia,
+(models/<run>/calibration.json, do src/model/calibrate.py tạo). Thứ tự khía cạnh: khong_gian, gia,
 chat_luong_mon, phuc_vu. Thứ tự nhãn (cũng là nhãn số): 0 không đề cập, 1 tích cực, 2 trung tính,
 3 tiêu cực.
 
 Thư mục model lấy theo thứ tự: tham số model_dir, biến môi trường ABSA_MODEL_DIR, rồi mặc định
-models/phobert-vg-lr3e5-b16. Cần Java và models/vncorenlp (python src/download_model.py) để tách từ.
+models/phobert-vg-lr3e5-b16. Cần Java và models/vncorenlp (python src/data_prep/download_model.py) để tách từ.
 
 Chạy từ thư mục gốc của repo:
-    python src/predict.py "Quán sạch, đồ ăn hơi mặn, nhân viên dễ thương"
+    python src/model/predict.py "Quán sạch, đồ ăn hơi mặn, nhân viên dễ thương"
 """
 
 import json
@@ -22,14 +22,14 @@ import torch
 import torch.nn as nn
 from transformers import AutoConfig, AutoTokenizer, RobertaModel
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from clean_data import clean_text, segmenter, word_segment  # noqa: E402
-from llm import ASPECTS, LABEL_CODES  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_prep.clean_data import clean_text, segmenter, word_segment  # noqa: E402
+from llm_hybrid.llm import ASPECTS, LABEL_CODES  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL_DIR = ROOT / "models" / "phobert-vg-lr3e5-b16"
 MAX_LEN = 256
 
@@ -129,7 +129,7 @@ class Predictor:
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit('Cách dùng: python src/predict.py "câu review"')
+        raise SystemExit('Cách dùng: python src/model/predict.py "câu review"')
     probs = Predictor().predict(sys.argv[1])
     for a, p in zip(ASPECTS, probs):
         k = int(p.argmax())

@@ -4,7 +4,7 @@ Các bước: đổi nhãn (2 <-> 3), làm sạch văn bản (gồm đổi emoji
 emoji, vd 👍 -> "thumbs up"), bỏ trùng lặp ở train, tách từ bằng VnCoreNLP cho PhoBERT.
 
 Chạy từ thư mục gốc của repo (sau khi đã chạy download_data.py và download_model.py):
-    python src/clean_data.py
+    python src/data_prep/clean_data.py
 """
 
 import html
@@ -16,7 +16,7 @@ from pathlib import Path
 import emoji
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw"
 CLEAN_DIR = ROOT / "data" / "clean"
 VNCORENLP_DIR = ROOT / "models" / "vncorenlp"
@@ -158,7 +158,7 @@ def segmenter():
     if not all(p.exists() for p in need):
         raise SystemExit(
             "Chưa có VnCoreNLP trong models/vncorenlp/. "
-            "Hãy chạy: python src/download_model.py"
+            "Hãy chạy: python src/data_prep/download_model.py"
         )
     import py_vncorenlp  # JVM chỉ tạo được 1 lần/process; hàm này chỉ gọi 1 lần
 

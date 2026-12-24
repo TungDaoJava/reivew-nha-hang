@@ -1,4 +1,4 @@
-"""Backend demo ABSA: phân tích review bằng PhoBERT + LLM (src/hybrid.py), lưu kết quả vào SQLite.
+"""Backend demo ABSA: phân tích review bằng PhoBERT + LLM (src/llm_hybrid/hybrid.py), lưu kết quả vào SQLite.
 
 DB nằm trong bộ nhớ, nạp từ data/db/seed.sql khi khởi động (nếu có); nút "Xuất seed.sql" ghi toàn bộ
 DB hiện tại ra file đó. Khi xuất, review trùng với review Google trong data/raw/google_review/ bị bỏ
@@ -37,9 +37,8 @@ from pydantic import BaseModel, Field, StringConstraints
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-import hybrid  # noqa: E402
-import llm  # noqa: E402
-from clean_data import clean_text, dup_key  # noqa: E402
+from data_prep.clean_data import clean_text, dup_key  # noqa: E402
+from llm_hybrid import hybrid, llm  # noqa: E402
 
 ASPECTS = llm.ASPECTS
 LABEL_CODES = llm.LABEL_CODES
@@ -254,7 +253,7 @@ async def lifespan(app: FastAPI):
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     llm.load_env()
-    from predict import (
+    from model.predict import (
         Predictor,
     )  # nạp torch và transformers ở đây, không phải lúc import file
 

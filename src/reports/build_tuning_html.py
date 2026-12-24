@@ -5,7 +5,7 @@ bọc vào một file độc lập: UTF-8, CSS nằm trong file, bảng rộng c
 hẹp. Tiêu đề trang lấy từ dòng "# " đầu tiên của file.
 
 Chạy từ thư mục gốc của repo:
-    python src/build_tuning_html.py
+    python src/reports/build_tuning_html.py
 Chạy lại nhiều lần cho cùng kết quả (luôn đọc TUNING.md và ghi đè TUNING.html).
 """
 
@@ -18,7 +18,7 @@ import markdown
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MD_PATH = ROOT / "reports" / "TUNING.md"
 HTML_PATH = ROOT / "reports" / "TUNING.html"
 

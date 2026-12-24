@@ -2,12 +2,12 @@
 
 4 cấu hình x 2 tập:
     phobert_v   PhoBERT chỉ train VLSP (models/phobert-v-lr3e5-b16), argmax
-    phobert_vg  PhoBERT train VLSP + Google (checkpoint trong src/hybrid_config.json), argmax
+    phobert_vg  PhoBERT train VLSP + Google (checkpoint trong src/llm_hybrid/hybrid_config.json), argmax
     llm_all     LLM xử lý toàn bộ: mỗi review một lần gọi hỏi cả 4 khía cạnh, lấy nhãn LLM bất kể
                 confidence. Ô không có nhãn hợp lệ (lỗi API, JSON hỏng, thiếu, nhãn lạ) tính là sai
                 (nhãn -1, vẫn là một dự đoán sai, không thành lớp riêng) và đếm riêng
-    hybrid      hệ thống kết hợp theo src/hybrid_config.json (hybrid.combine); ô "review" chấm bằng
-                nhãn PhoBERT như src/evaluate_hybrid.py và đếm riêng
+    hybrid      hệ thống kết hợp theo src/llm_hybrid/hybrid_config.json (hybrid.combine); ô "review" chấm bằng
+                nhãn PhoBERT như src/evaluation/evaluate_hybrid.py và đếm riêng
 
 Đầu vào: data/aspects/vlsp2018_test.csv (cột Review, Review_segmented, 4 nhãn) và
 data/raw/google_split/google_test.csv (nhãn, Review_segmented; văn bản gốc gửi LLM lấy từ cột
@@ -24,7 +24,7 @@ Chống chạy lại: nếu reports/test_results.json đã có thì dừng, tr�
 phần LLM bị lỗi, dùng cache). Dừng sớm khi LLM trả 401/403.
 
 Chạy từ thư mục gốc của repo (cần LLM_API_KEY trong .env):
-    python src/evaluate_test.py [--workers 4] [--price-in USD] [--price-out USD] [--force]
+    python src/evaluation/evaluate_test.py [--workers 4] [--price-in USD] [--price-out USD] [--force]
 Giá tính theo USD cho 1 triệu token; không có thì chỉ in token.
 """
 
@@ -42,17 +42,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import hybrid  # noqa: E402
-import llm  # noqa: E402
-from evaluate_hybrid import Cache, macro_f1  # noqa: E402
-from hybrid import ASPECTS  # noqa: E402
-from predict import Predictor, resolve_model_dir  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evaluation.evaluate_hybrid import Cache, macro_f1  # noqa: E402
+from llm_hybrid import hybrid, llm  # noqa: E402
+from llm_hybrid.hybrid import ASPECTS  # noqa: E402
+from model.predict import Predictor, resolve_model_dir  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VLSP_PATH = ROOT / "data" / "aspects" / "vlsp2018_test.csv"
 GOOGLE_PATH = ROOT / "data" / "raw" / "google_split" / "google_test.csv"
 TEXT_PATH = ROOT / "data" / "raw" / "google_to_label.csv"
